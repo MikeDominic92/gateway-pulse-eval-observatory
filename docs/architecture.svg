@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="820" viewBox="0 0 1440 820" role="img" aria-labelledby="gp-title gp-desc">
+<title id="gp-title">GatewayPulse architecture: multi-provider LLM telemetry, SSE failover, eval calibration and cost-guard observatory</title>
+<desc id="gp-desc">Fault Simulator feeds the Cost Guard and Circuit Breaker, which routes to Provider Alpha, Beta and Gamma. All providers stream into the SSE Frame and HTTP Trace Collector, which feeds the 3-Way Fault Isolator and the Statistical Eval Calibrator. Both feed the Scrubbed Repro and Human-Signed Outage Desk.</desc>
+<defs>
+<marker id="arrow-primary" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#166890"/></marker>
+<marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#5b6472"/></marker>
+<pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0 L0 0 0 24" fill="none" stroke="#d6dae2" stroke-width="0.5" opacity="0.55"/></pattern>
+</defs>
+<rect width="1440" height="820" fill="#f8f7f4"/>
+<text x="40" y="54" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#1b2230">GatewayPulse<tspan font-weight="400" fill="#5b6472" dx="10">Eval Observatory</tspan></text>
+<text x="40" y="82" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#3f4756" text-anchor="start">Multi-provider LLM telemetry, streaming SSE failover, statistical eval calibration and cost-guard control plane.</text>
+<rect x="1253" y="40" width="147" height="24" rx="12" fill="#fbf1e2" stroke="#92400e" stroke-width="1"/>
+<text x="1326.5" y="56" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600" fill="#92400e" text-anchor="middle">human approval gate</text>
+<rect x="1112" y="40" width="133" height="24" rx="12" fill="#e8f5ec" stroke="#166534" stroke-width="1"/>
+<text x="1178.5" y="56" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600" fill="#166534" text-anchor="middle">RFC 2606 zero-PII</text>
+<rect x="943" y="40" width="161" height="24" rx="12" fill="#e3f0f6" stroke="#166890" stroke-width="1"/>
+<text x="1023.5" y="56" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600" fill="#166890" text-anchor="middle">mock mode / zero keys</text>
+<rect x="830" y="40" width="105" height="24" rx="12" fill="#e3f0f6" stroke="#166890" stroke-width="1"/>
+<text x="882.5" y="56" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11.5" font-weight="600" fill="#166890" text-anchor="middle">seed=20261207</text>
+<line x1="40" y1="108" x2="1400" y2="108" stroke="#d6dae2" stroke-width="1"/>
+<rect x="24" y="124" width="1392" height="410" rx="14" fill="url(#grid)" stroke="#d6dae2" stroke-width="1"/>
+<text x="42" y="146" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5b6472" text-anchor="start" letter-spacing="1.2">01 INJECT</text>
+<text x="275.6" y="146" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5b6472" text-anchor="start" letter-spacing="1.2">02 GUARD</text>
+<text x="509.2" y="146" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5b6472" text-anchor="start" letter-spacing="1.2">03 ROUTE</text>
+<text x="742.8" y="146" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5b6472" text-anchor="start" letter-spacing="1.2">04 COLLECT</text>
+<text x="976.4" y="146" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5b6472" text-anchor="start" letter-spacing="1.2">05 DIAGNOSE</text>
+<text x="1210" y="146" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10.5" font-weight="600" fill="#5b6472" text-anchor="start" letter-spacing="1.2">06 SIGN</text>
+<path d="M232,330 C251.3,330 251.3,330 270.6,330" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="232" cy="330" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M465.6,330 C484.9,330 484.9,206 504.2,206" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="465.6" cy="330" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M465.6,330 C484.9,330 484.9,330 504.2,330" fill="none" stroke="#991b1b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-muted)"/>
+<circle cx="465.6" cy="330" r="3" fill="#ffffff" stroke="#991b1b" stroke-width="1.4"/>
+<path d="M465.6,330 C484.9,330 484.9,454 504.2,454" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="465.6" cy="330" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M699.2,206 C718.5,206 718.5,330 737.8,330" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="699.2" cy="206" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M699.2,330 C718.5,330 718.5,330 737.8,330" fill="none" stroke="#991b1b" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrow-muted)"/>
+<circle cx="699.2" cy="330" r="3" fill="#ffffff" stroke="#991b1b" stroke-width="1.4"/>
+<path d="M699.2,454 C718.5,454 718.5,330 737.8,330" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="699.2" cy="454" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M932.8,330 C952.1,330 952.1,238 971.4,238" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="932.8" cy="330" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M932.8,330 C952.1,330 952.1,422 971.4,422" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="932.8" cy="330" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M1166.4,238 C1185.7,238 1185.7,330 1205,330" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="1166.4" cy="238" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<path d="M1166.4,422 C1185.7,422 1185.7,330 1205,330" fill="none" stroke="#166890" stroke-width="1.6" marker-end="url(#arrow-primary)"/>
+<circle cx="1166.4" cy="422" r="3" fill="#ffffff" stroke="#166890" stroke-width="1.4"/>
+<g id="node-sim">
+<rect x="40" y="270" width="192" height="124" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="40" y="268" width="192" height="124" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="40" y="280" width="3" height="100" rx="1.5" fill="#166890"/>
+<rect x="168.4" y="280" width="51.6" height="18" rx="9" fill="#e3f0f6"/>
+<text x="194.2" y="293" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166890" text-anchor="middle">INJECT</text>
+<text x="58" y="322" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Fault Simulator</text>
+<text x="58" y="376" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">6 scenarios x 3 profiles</text>
+</g>
+<g id="node-guard">
+<rect x="273.6" y="270" width="192" height="124" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="273.6" y="268" width="192" height="124" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="273.6" y="280" width="3" height="100" rx="1.5" fill="#92400e"/>
+<rect x="402" y="280" width="51.6" height="18" rx="9" fill="#fbf1e2"/>
+<text x="427.8" y="293" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#92400e" text-anchor="middle">POLICY</text>
+<text x="291.6" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Cost Guard &amp;</text>
+<text x="291.6" y="333" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Circuit Breaker</text>
+<text x="291.6" y="376" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">$/1M ceiling, retry cap</text>
+</g>
+<g id="node-alpha">
+<rect x="507.2" y="160" width="192" height="96" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="507.2" y="158" width="192" height="96" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="507.2" y="170" width="3" height="72" rx="1.5" fill="#166534"/>
+<rect x="635.6" y="170" width="51.6" height="18" rx="9" fill="#e8f5ec"/>
+<text x="661.4" y="183" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="middle">CLOSED</text>
+<text x="525.2" y="208" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Provider Alpha</text>
+<text x="525.2" y="238" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">primary lane</text>
+</g>
+<g id="node-beta">
+<rect x="507.2" y="284" width="192" height="96" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="507.2" y="282" width="192" height="96" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="507.2" y="294" width="3" height="72" rx="1.5" fill="#991b1b"/>
+<rect x="615.8" y="294" width="71.4" height="18" rx="9" fill="#fbeaea"/>
+<text x="651.5" y="307" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#991b1b" text-anchor="middle">HALF-OPEN</text>
+<text x="525.2" y="332" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Provider Beta</text>
+<text x="525.2" y="362" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">fallback / fault target</text>
+</g>
+<g id="node-gamma">
+<rect x="507.2" y="408" width="192" height="96" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="507.2" y="406" width="192" height="96" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="507.2" y="418" width="3" height="72" rx="1.5" fill="#166890"/>
+<rect x="635.6" y="418" width="51.6" height="18" rx="9" fill="#e3f0f6"/>
+<text x="661.4" y="431" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166890" text-anchor="middle">CLOSED</text>
+<text x="525.2" y="456" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Provider Gamma</text>
+<text x="525.2" y="486" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">low-cost reroute lane</text>
+</g>
+<g id="node-collector">
+<rect x="740.8" y="270" width="192" height="124" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="740.8" y="268" width="192" height="124" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="740.8" y="280" width="3" height="100" rx="1.5" fill="#166890"/>
+<rect x="875.8" y="280" width="45" height="18" rx="9" fill="#e3f0f6"/>
+<text x="898.3" y="293" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166890" text-anchor="middle">TRACE</text>
+<text x="758.8" y="314" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">SSE Frame &amp; HTTP</text>
+<text x="758.8" y="333" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Trace Collector</text>
+<text x="758.8" y="376" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">TTFT, inter-token, EOF</text>
+</g>
+<g id="node-isolator">
+<rect x="974.4" y="178" width="192" height="124" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="974.4" y="176" width="192" height="124" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="974.4" y="188" width="3" height="100" rx="1.5" fill="#166890"/>
+<rect x="1096.2" y="188" width="58.2" height="18" rx="9" fill="#e3f0f6"/>
+<text x="1125.3" y="201" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166890" text-anchor="middle">VERDICT</text>
+<text x="992.4" y="222" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">3-Way Fault</text>
+<text x="992.4" y="241" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Isolator</text>
+<text x="992.4" y="284" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">client|gateway|upstream</text>
+</g>
+<g id="node-calib">
+<rect x="974.4" y="362" width="192" height="124" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="974.4" y="360" width="192" height="124" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="974.4" y="372" width="3" height="100" rx="1.5" fill="#166534"/>
+<rect x="1122.6" y="372" width="31.8" height="18" rx="9" fill="#e8f5ec"/>
+<text x="1138.5" y="385" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="middle">BSS</text>
+<text x="992.4" y="406" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Statistical Eval</text>
+<text x="992.4" y="425" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Calibrator</text>
+<text x="992.4" y="468" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">BSS + Wilson 95% CI</text>
+</g>
+<g id="node-desk">
+<rect x="1208" y="270" width="192" height="124" rx="10" fill="#1b2230" opacity="0.04"/>
+<rect x="1208" y="268" width="192" height="124" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<rect x="1208" y="280" width="3" height="100" rx="1.5" fill="#166534"/>
+<rect x="1343" y="280" width="45" height="18" rx="9" fill="#e8f5ec"/>
+<text x="1365.5" y="293" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="middle">GATED</text>
+<text x="1226" y="310" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Scrubbed Repro &amp;</text>
+<text x="1226" y="328" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Human-Signed</text>
+<text x="1226" y="346" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="650" fill="#1b2230" text-anchor="start">Outage Desk</text>
+<text x="1226" y="376" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="400" fill="#5b6472" text-anchor="start">SHA-256 receipt chain</text>
+</g>
+<text x="40" y="572" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#5b6472" text-anchor="start" letter-spacing="1.4">VERIFIED GOLDEN EVAL SCORECARD</text>
+<rect x="40" y="586" width="260" height="64" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<circle cx="66" cy="618" r="10" fill="#e8f5ec" stroke="#166534" stroke-width="1.4"/>
+<path d="M61,618 l3.5,3.5 l6.5,-7" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="88" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="20" font-weight="700" fill="#166534" text-anchor="start">50/50</text>
+<text x="88" y="635" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#3f4756" text-anchor="start">golden evals</text>
+<text x="286" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="end">PASS</text>
+<rect x="315" y="586" width="260" height="64" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<circle cx="341" cy="618" r="10" fill="#e8f5ec" stroke="#166534" stroke-width="1.4"/>
+<path d="M336,618 l3.5,3.5 l6.5,-7" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="363" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="20" font-weight="700" fill="#166534" text-anchor="start">1.00</text>
+<text x="363" y="635" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#3f4756" text-anchor="start">fault attribution</text>
+<text x="561" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="end">PASS</text>
+<rect x="590" y="586" width="260" height="64" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<circle cx="616" cy="618" r="10" fill="#e8f5ec" stroke="#166534" stroke-width="1.4"/>
+<path d="M611,618 l3.5,3.5 l6.5,-7" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="638" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="20" font-weight="700" fill="#166534" text-anchor="start">1.00</text>
+<text x="638" y="635" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#3f4756" text-anchor="start">failover compliance</text>
+<text x="836" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="end">PASS</text>
+<rect x="865" y="586" width="260" height="64" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<circle cx="891" cy="618" r="10" fill="#e8f5ec" stroke="#166534" stroke-width="1.4"/>
+<path d="M886,618 l3.5,3.5 l6.5,-7" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="913" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="20" font-weight="700" fill="#166534" text-anchor="start">&lt; 0.001</text>
+<text x="913" y="635" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#3f4756" text-anchor="start">calibration math err</text>
+<text x="1111" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="end">PASS</text>
+<rect x="1140" y="586" width="260" height="64" rx="10" fill="#ffffff" stroke="#d6dae2" stroke-width="1"/>
+<circle cx="1166" cy="618" r="10" fill="#e8f5ec" stroke="#166534" stroke-width="1.4"/>
+<path d="M1161,618 l3.5,3.5 l6.5,-7" fill="none" stroke="#166534" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1188" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="20" font-weight="700" fill="#166534" text-anchor="start">0.00</text>
+<text x="1188" y="635" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#3f4756" text-anchor="start">secret header leak</text>
+<text x="1386" y="616" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="700" fill="#166534" text-anchor="end">PASS</text>
+<rect x="24" y="676" width="1392" height="118" rx="14" fill="#eef3f6" stroke="#d6dae2" stroke-width="1"/>
+<text x="48" y="704" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="11" font-weight="700" fill="#166890" text-anchor="start" letter-spacing="1.4">REAL-WORLD PROOF ANCHOR</text>
+<text x="260" y="704" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#5b6472" text-anchor="start">Production support-automation track record behind this observatory design</text>
+<text x="48" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">122</text>
+<text x="48" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">live B2B tickets</text>
+<line x1="174.4" y1="724" x2="174.4" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="182.4" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">5x</text>
+<text x="182.4" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">monthly throughput</text>
+<line x1="308.8" y1="724" x2="308.8" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="316.8" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">47%</text>
+<text x="316.8" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">zero-edit rate</text>
+<line x1="443.2" y1="724" x2="443.2" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="451.2" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">3</text>
+<text x="451.2" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">reopened only</text>
+<line x1="577.6" y1="724" x2="577.6" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="585.6" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">942</text>
+<text x="585.6" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">KB pages</text>
+<line x1="712" y1="724" x2="712" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="720" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">40</text>
+<text x="720" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">modular skills</text>
+<line x1="846.4" y1="724" x2="846.4" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="854.4" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">11</text>
+<text x="854.4" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">deterministic hooks</text>
+<line x1="980.8" y1="724" x2="980.8" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="988.8" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">231</text>
+<text x="988.8" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">audit receipts</text>
+<line x1="1115.2" y1="724" x2="1115.2" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="1123.2" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">1,170</text>
+<text x="1123.2" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">eval runs</text>
+<line x1="1249.6" y1="724" x2="1249.6" y2="774" stroke="#d6dae2" stroke-width="1"/>
+<text x="1257.6" y="752" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1b2230" text-anchor="start">0.708</text>
+<text x="1257.6" y="772" font-family="Inter, 'Segoe UI', system-ui, -apple-system, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5b6472" text-anchor="start">Brier Skill Score</text>
+<text x="1400" y="812" font-family="'JetBrains Mono', Consolas, ui-monospace, Menlo, monospace" font-size="10" font-weight="400" fill="#5b6472" text-anchor="end">Generated offline by scripts/generate_svg_diagram.py | deterministic | no external assets</text>
+</svg>
