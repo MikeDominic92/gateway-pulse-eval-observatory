@@ -49,6 +49,11 @@ async function openTab(page: Page, tab: (typeof TABS)[number]) {
   await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
 }
 
+async function openLab(page: Page) {
+  await page.getByTestId("lab-open").click();
+  await expect(page.getByTestId("lab-popover")).toBeVisible();
+}
+
 async function chainLength(page: Page): Promise<number> {
   const text = (await page.getByTestId("chain-status").textContent()) ?? "";
   const m = text.match(/(\d+)\s+receipts/);
@@ -56,15 +61,100 @@ async function chainLength(page: Page): Promise<number> {
 }
 
 test.describe("GatewayPulse flagship", () => {
-  test("boots cleanly with runtime badge and default profile", async ({ page }) => {
+  test("boots cleanly in dark mode with runtime status, ticker strip and default profile", async ({ page }) => {
     await page.goto("/");
     await ready(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme), "dark is the first-load default").toBe("dark");
     const mode = await page.getByTestId("runtime-badge").getAttribute("data-mode");
     expect(["live", "mock"]).toContain(mode);
-    await expect(page.getByTestId("runtime-badge")).toContainText(mode === "live" ? "Live API" : "Standalone Preview");
+    const runtime = mode === "live" ? "Live API" : "Standalone Preview";
+    await expect(page.getByTestId("runtime-badge")).toContainText(runtime);
     await expect(page.getByTestId("top-bar")).toBeVisible();
-    await expect(page.getByTestId("kpi-strip")).toBeVisible();
+    await expect(page.getByTestId("top-bar")).not.toContainText("Target");
+    await expect(page.getByTestId("top-bar")).not.toContainText("Reset Demo Data");
+    const strip = page.getByTestId("kpi-strip");
+    await expect(strip).toBeVisible();
+    for (const id of ["kpi-p50", "kpi-p95", "kpi-p99", "kpi-429", "kpi-failover", "kpi-burn", "kpi-breakers"]) {
+      await expect(strip.getByTestId(id)).toBeVisible();
+    }
     await expect(page.getByTestId("provider-matrix")).toBeVisible();
+
+    // Lab & Evals popover holds runtime, seed status and utilities; Escape closes it.
+    await openLab(page);
+    await expect(page.getByTestId("runtime-status")).toHaveText(runtime);
+    await expect(page.getByTestId("lab-popover")).toContainText("20261207");
+    await expect(page.getByTestId("eval-drawer-open")).toContainText("50/50");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("lab-popover")).toBeHidden();
+  });
+
+  test("operator workflow: guard controls, pre-flight verdict, repro kit, Cmd/Ctrl+Enter", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/?profile=openrouter-multi-provider&tab=matrix");
+    await ready(page);
+
+    // Pre-flight verdict adapts instantly to the cost ceiling and retry cap.
+    const verdict = page.getByTestId("preflight-verdict");
+    await expect(verdict).toHaveAttribute("data-cost-verdict", "within");
+    await page.getByTestId("sim-ceiling").fill("5");
+    await expect(verdict).toHaveAttribute("data-cost-verdict", "reroute");
+    await expect(page.getByTestId("verdict-cost")).toContainText("provider-gamma");
+    await page.getByTestId("sim-ceiling").fill("1");
+    await expect(verdict).toHaveAttribute("data-cost-verdict", "block");
+    await page.getByTestId("sim-cost-guard").click();
+    await expect(verdict).toHaveAttribute("data-cost-verdict", "alert");
+    await page.getByTestId("sim-cost-guard").click();
+    await page.getByTestId("sim-ceiling").fill("12.5");
+    await page.getByTestId("sim-retry-cap-3").click();
+    await expect(page.getByTestId("sim-retry-cap-3")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("verdict-retry")).toContainText("3 retries");
+
+    // Cmd/Ctrl+Enter injects and runs the active simulation from outside a form.
+    await page.locator("body").click({ position: { x: 2, y: 2 }, force: true });
+    await page.keyboard.press("ControlOrMeta+Enter");
+    const summary = page.getByTestId("sim-summary");
+    await expect(summary).toBeVisible();
+    await expect(page.getByTestId("sim-retries")).toContainText("cap 3");
+
+    // Repro kit: copy cURL / Python / status update with inline feedback, export trace JSON.
+    await page.getByTestId("sim-kit-curl").click();
+    await expect(page.getByTestId("sim-kit-curl")).toHaveText(/Copied/);
+    const curl = await page.evaluate(() => navigator.clipboard.readText());
+    expect(curl).toContain("curl -sS -N");
+    expect(curl).toContain("X-GatewayPulse-Retry-Cap: 3");
+    expect(curl).toContain("X-GatewayPulse-Fallbacks: provider-alpha,provider-gamma");
+    expect(curl).toContain("$GATEWAY_API_KEY");
+    await page.getByTestId("sim-kit-python").click();
+    await expect(page.getByTestId("sim-kit-python")).toHaveText(/Copied/);
+    const py = await page.evaluate(() => navigator.clipboard.readText());
+    expect(py).toContain("RETRY_CAP = 3");
+    expect(py).toContain("TIMEOUT_S = 30");
+    await page.getByTestId("sim-kit-status").click();
+    await expect(page.getByTestId("sim-kit-status")).toHaveText(/Copied/);
+    const status = await page.evaluate(() => navigator.clipboard.readText());
+    expect(status).toMatch(/^\[(Monitoring|Investigating|Identified)\]/);
+    expect(status).toContain("retry cap 3");
+    expect(status).not.toMatch(/[\u2013\u2014]| - /);
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("sim-kit-json").click()]);
+    expect(download.suggestedFilename()).toMatch(/\.trace\.json$/);
+    const exported = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+    expect(exported.receipt.algorithm).toBe("SHA-256");
+    expect(exported.receipt.digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(exported.guard_config.retry_cap).toBe(3);
+    await expect(page.getByTestId("sim-kit-json")).toHaveText(/Exported/);
+
+    // The same kit lives in the Repro & Outage Desk for any selected trace.
+    await openTab(page, "repro");
+    await expect(page.getByTestId("desk-kit")).toBeVisible();
+    await page.getByTestId("desk-kit-status").click();
+    await expect(page.getByTestId("desk-kit-status")).toHaveText(/Copied/);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Next update");
+
+    // Shortcut from another view jumps back to the matrix and runs again.
+    await page.locator("body").click({ position: { x: 2, y: 2 }, force: true });
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.getByTestId("tab-matrix")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByTestId("sim-summary")).toBeVisible();
   });
 
   test("profile switching via ?profile= URL applies in under 1000ms", async ({ page }) => {
@@ -182,11 +272,12 @@ test.describe("GatewayPulse flagship", () => {
     await expect(page.getByTestId("chain-status")).toHaveAttribute("data-verified", "true");
     await expect.poll(() => chainLength(page)).toBe(before + 1);
 
-    // 6. 90s guided tour with one-click step jumps
+    // 6. 90s guided tour (inside Lab & Evals) with one-click step jumps
+    await openLab(page);
     await page.getByTestId("tour-open").click();
     const tour = page.getByTestId("tour-dialog");
     await expect(tour).toBeVisible();
-    await expect(tour).toContainText("0–20s");
+    await expect(tour).toContainText("0s to 20s");
     await page.getByTestId("tour-step-2").click();
     await expect(tour).toContainText("3-Way Fault Isolator");
     await page.getByTestId("tour-step-4").click();
@@ -194,7 +285,8 @@ test.describe("GatewayPulse flagship", () => {
     await expect(tour).toBeHidden();
     await expect(page.getByTestId("tab-architecture")).toHaveAttribute("aria-selected", "true");
 
-    // 7. Eval status drawer
+    // 7. Eval suite drawer (inside Lab & Evals)
+    await openLab(page);
     await page.getByTestId("eval-drawer-open").click();
     const drawer = page.getByTestId("eval-drawer");
     await expect(drawer).toBeVisible();
@@ -223,7 +315,8 @@ test.describe("GatewayPulse flagship", () => {
     expect(svg).toContain("Fault Simulator");
     expect(svg).not.toContain("var(--");
 
-    // 9. Reset demo data
+    // 9. Reset workspace (inside Lab & Evals)
+    await openLab(page);
     await page.getByTestId("reset-demo").click();
     await expect(page.getByTestId("toast").filter({ hasText: /reset/i })).toBeVisible();
     await openTab(page, "matrix");
@@ -241,6 +334,9 @@ test.describe("GatewayPulse flagship", () => {
   });
 
   test("theme toggle and ?theme= param drive data-theme", async ({ page }) => {
+    await page.goto("/");
+    await ready(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
     await page.goto("/?theme=dark");
     await ready(page);
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");

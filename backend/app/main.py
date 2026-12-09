@@ -66,6 +66,7 @@ class SimulateRequest(BaseModel):
     target_provider: Optional[str] = "provider-beta"
     enforce_cost_guard: bool = True
     max_cost_per_1m_usd: Optional[float] = Field(default=None, gt=0, le=10000)
+    retry_cap: Optional[int] = Field(default=None, ge=1, le=4)
 
 
 class IsolateRequest(BaseModel):
@@ -141,7 +142,8 @@ def gateway_simulate(req: SimulateRequest) -> dict[str, Any]:
         with dbm.connect() as db:
             return gateway_router.simulate(
                 db, prof, scenario=req.scenario, target_provider=req.target_provider,
-                enforce_cost_guard=req.enforce_cost_guard, max_cost_per_1m_usd=req.max_cost_per_1m_usd)
+                enforce_cost_guard=req.enforce_cost_guard, max_cost_per_1m_usd=req.max_cost_per_1m_usd,
+                retry_cap=req.retry_cap)
     except gateway_router.SimulationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 

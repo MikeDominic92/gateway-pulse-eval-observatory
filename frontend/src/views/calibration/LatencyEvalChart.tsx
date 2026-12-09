@@ -146,7 +146,7 @@ export function LatencyEvalChart({ providers, categories, slaTtftMs, gateThresho
                   y={y0 + 2}
                   width={width - 4}
                   height={ROW - 4}
-                  rx={8}
+                  rx={4}
                   style={{ fill: active ? "var(--accent-primary-soft)" : "transparent" }}
                 />
                 <rect
@@ -155,7 +155,7 @@ export function LatencyEvalChart({ providers, categories, slaTtftMs, gateThresho
                   y={y0 + 3}
                   width={width - 6}
                   height={ROW - 6}
-                  rx={8}
+                  rx={4}
                   fill="none"
                   strokeWidth={2}
                   style={{ stroke: "var(--accent-focus-ring)" }}
@@ -200,8 +200,8 @@ export function LatencyEvalChart({ providers, categories, slaTtftMs, gateThresho
           })}
         </svg>
         <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3">
-          <span>▮ P50–P95 box</span>
-          <span>— to P99 cap</span>
+          <span>▮ P50 to P95 box</span>
+          <span>┄ whisker to P99 cap</span>
           <span>◇ median TTFT</span>
           <span className="text-warn">┆ TTFT SLA</span>
         </p>
@@ -281,7 +281,7 @@ export function LatencyEvalChart({ providers, categories, slaTtftMs, gateThresho
                   y={y0 + 2}
                   width={width - 4}
                   height={ROW - 4}
-                  rx={8}
+                  rx={4}
                   style={{ fill: active ? "var(--accent-primary-soft)" : "transparent" }}
                 />
                 <rect
@@ -290,7 +290,7 @@ export function LatencyEvalChart({ providers, categories, slaTtftMs, gateThresho
                   y={y0 + 3}
                   width={width - 6}
                   height={ROW - 6}
-                  rx={8}
+                  rx={4}
                   fill="none"
                   strokeWidth={2}
                   style={{ stroke: "var(--accent-focus-ring)" }}
@@ -309,13 +309,13 @@ export function LatencyEvalChart({ providers, categories, slaTtftMs, gateThresho
                 >
                   {c.passed}/{c.total}
                 </text>
-                <rect x={ex(0)} y={by - 5} width={pw} height={10} rx={5} style={{ fill: "var(--surface-inset)" }} />
+                <rect x={ex(0)} y={by - 5} width={pw} height={10} rx={1} style={{ fill: "var(--surface-inset)" }} />
                 <rect
                   x={ex(0)}
                   y={by - 5}
                   width={Math.max(4, ex(rate) - ex(0))}
                   height={10}
-                  rx={5}
+                  rx={1}
                   style={{ fill: pass ? "var(--status-pass-fg)" : "var(--status-block-fg)" }}
                 />
                 {/* Wilson CI ticks */}

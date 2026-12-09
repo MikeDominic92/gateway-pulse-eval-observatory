@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ClipboardCheck, Link2, ShieldCheck, X } from "lucide-react";
+import { Link2, ShieldCheck, X } from "lucide-react";
 import { useApp } from "../state/AppState";
 import { Button, Meter, Pill, cx } from "./ui";
 import { fmtDec, fmtPct, shortHash, titleCase } from "../lib/format";
@@ -12,42 +12,37 @@ const THRESHOLD_LABEL: Record<string, string> = {
   secret_header_leak_rate: "Secret Header Leak Rate",
 };
 
-export function EvalDrawer() {
+export function EvalDrawer({
+  open,
+  onOpenChange,
+  returnFocus,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
+}) {
   const { evals, chain, refreshChain } = useApp();
   const [verifying, setVerifying] = useState(false);
 
   return (
-    <Dialog.Root>
-      <Dialog.Trigger
-        data-testid="eval-drawer-open"
-        aria-label="Eval Status"
-        className="gp-press inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-m border border-control bg-card px-3 text-sm font-semibold text-ink hover:bg-inset"
-      >
-        <ClipboardCheck size={16} aria-hidden="true" />
-        <span className="sm:hidden">Eval</span>
-        <span className="hidden sm:inline">Eval Status</span>
-        {evals ? (
-          <span className="hidden rounded-full bg-pass-bg px-2 py-0.5 text-xs font-semibold tabular-nums text-pass md:inline">
-            {evals.passed_cases}/{evals.total_cases}
-          </span>
-        ) : null}
-      </Dialog.Trigger>
+    <Dialog.Root open={open} onOpenChange={(o) => onOpenChange(o)}>
       <Dialog.Portal>
         <Dialog.Backdrop className="gp-dialog-backdrop gp-fade fixed inset-0 z-50" />
         <Dialog.Popup
           data-testid="eval-drawer"
-          className="gp-drawer fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line bg-card text-ink shadow-raised outline-none"
+          finalFocus={returnFocus}
+          className="gp-drawer fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line-strong bg-card text-ink shadow-popover outline-none focus-visible:outline-2 focus-visible:outline-ring"
         >
           <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="min-w-0">
-              <p className="gp-label">evals/golden.jsonl</p>
-              <Dialog.Title className="text-lg font-semibold">Eval Status</Dialog.Title>
+              <p className="font-code text-[0.6875rem] text-ink-3">evals/golden.jsonl</p>
+              <Dialog.Title className="font-head text-lg font-semibold">Eval Suite</Dialog.Title>
               <Dialog.Description className="text-sm text-ink-2">
                 {evals?.suite_name ?? "GatewayPulse 50-Case Golden Eval Suite"}
               </Dialog.Description>
             </div>
             <Dialog.Close
-              aria-label="Close eval status drawer"
+              aria-label="Close eval suite drawer"
               className="gp-press inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-m text-ink-2 hover:bg-inset hover:text-ink"
             >
               <X size={18} aria-hidden="true" />
@@ -57,13 +52,13 @@ export function EvalDrawer() {
           <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
             {evals ? (
               <>
-                <section aria-labelledby="eval-score" className="rounded-m border border-line bg-inset p-4">
+                <section aria-labelledby="eval-score" className="rounded-l border border-line bg-inset p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p id="eval-score" className="gp-label">
                         Golden scorecard
                       </p>
-                      <p className="text-3xl font-semibold tabular-nums tracking-tight" data-testid="eval-scorecard">
+                      <p className="gp-readout text-3xl font-medium" data-testid="eval-scorecard">
                         {evals.passed_cases}/{evals.total_cases}
                       </p>
                     </div>
@@ -146,7 +141,7 @@ export function EvalDrawer() {
               <dl className="mt-2 space-y-1 text-sm">
                 <div className="flex justify-between gap-2">
                   <dt className="text-ink-3">Chain length</dt>
-                  <dd className="font-semibold tabular-nums">{chain?.chain_length ?? "—"}</dd>
+                  <dd className="font-semibold tabular-nums">{chain?.chain_length ?? "n/a"}</dd>
                 </div>
                 <div className="flex justify-between gap-2">
                   <dt className="text-ink-3">Head hash</dt>

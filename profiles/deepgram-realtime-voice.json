@@ -167,7 +167,7 @@
   "outages": [
     {
       "id": "inc-dg-1",
-      "title": "Provider Beta Edge TTFT Spike \u2014 Alpha Edge Pinning Workaround",
+      "title": "Provider Beta Edge TTFT Spike: Alpha Edge Pinning Workaround",
       "severity": "sev2",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-alpha",
@@ -180,7 +180,7 @@
     },
     {
       "id": "inc-dg-2",
-      "title": "Streaming Keepalive Drop at Gateway Hop \u2014 Reconnect Guard",
+      "title": "Streaming Keepalive Drop at Gateway Hop: Reconnect Guard",
       "severity": "sev3",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-gamma",

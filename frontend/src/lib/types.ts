@@ -221,6 +221,14 @@ export interface SimulateRequest {
   target_provider: ProviderId;
   enforce_cost_guard: boolean;
   max_cost_per_1m_usd: number;
+  /** Operator retry cap override (1 to 4). Omitted: the profile routing policy cap applies. */
+  retry_cap?: number;
+}
+
+export interface GuardConfig {
+  enforce_cost_guard: boolean;
+  max_cost_per_1m_usd: number;
+  retry_cap: number;
 }
 
 export interface SimulateResponse {
@@ -233,6 +241,7 @@ export interface SimulateResponse {
   cost_guard_alert: CostGuardAlert | null;
   isolation_verdict: IsolationVerdict;
   sse_frames: SseFrame[];
+  guard_config?: GuardConfig;
 }
 
 export interface ReproRequest {

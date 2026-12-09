@@ -17,13 +17,13 @@
   --color-on-accent: var(--ink-on-accent);
   --color-line: var(--border-subtle);
   --color-line-strong: var(--border-strong);
-  --color-control: var(--gp-control-border);
+  --color-control: var(--border-control);
   --color-accent: var(--accent-primary);
   --color-accent-soft: var(--accent-primary-soft);
-  --color-accent-ink: var(--gp-accent-ink);
-  --color-p95: var(--gp-p95-fill);
-  --color-action: var(--gp-action-bg);
-  --color-action-hover: var(--gp-action-bg-hover);
+  --color-accent-ink: var(--accent-primary);
+  --color-p95: var(--accent-p95);
+  --color-action: var(--accent-primary);
+  --color-action-hover: var(--accent-primary-hover);
   --color-ring: var(--accent-focus-ring);
   --color-pass: var(--status-pass-fg);
   --color-pass-bg: var(--status-pass-bg);
@@ -32,36 +32,28 @@
   --color-block: var(--status-block-fg);
   --color-block-bg: var(--status-block-bg);
 
-  --font-ui: "Inter Variable", var(--font-sans);
-  --font-code: "JetBrains Mono Variable", var(--font-mono);
+  --font-head: var(--font-display);
+  --font-ui: var(--font-sans);
+  --font-code: var(--font-mono);
 
   --radius-s: var(--radius-sm);
   --radius-m: var(--radius-md);
   --radius-l: var(--radius-lg);
 
   --shadow-raised: var(--shadow-card);
+  --shadow-popover: var(--shadow-pop);
   --ease-snap: var(--ease-out);
 }
 
-/* Derived, token-only aliases that keep WCAG 2.2 AA in both themes.
-   Dark --accent-primary measures 4.18:1 against --ink-on-accent, so solid actions in dark
-   use a token mix (5.6:1) and accent-colored text uses --accent-focus-ring (7.9:1). */
+/* Derived, token-only aliases (both themes verified >= 3:1 for UI and >= 4.5:1 for text). */
 @layer tokens {
-  :root,
-  [data-theme="light"] {
+  :root {
     --gp-accent-ink: var(--accent-primary);
     --gp-action-bg: var(--accent-primary);
     --gp-action-bg-hover: var(--accent-primary-hover);
-    --gp-control-border: color-mix(in oklch, var(--border-strong) 50%, var(--ink-secondary));
+    --gp-control-border: var(--border-control);
     --gp-grid-dot: color-mix(in oklch, var(--border-strong) 70%, var(--surface-inset));
-    /* P95 latency segment: mid-tone cyan, lighter than the P50 action fill, >= 3.5:1 on card and inset. */
-    --gp-p95-fill: color-mix(in oklab, var(--accent-primary) 78%, var(--surface-card));
-  }
-  [data-theme="dark"] {
-    --gp-accent-ink: var(--accent-focus-ring);
-    --gp-action-bg: color-mix(in oklch, var(--accent-primary) 85%, var(--surface-inset));
-    --gp-action-bg-hover: color-mix(in oklch, var(--accent-primary) 76%, var(--surface-inset));
-    --gp-p95-fill: color-mix(in oklch, var(--accent-primary) 45%, var(--ink-muted));
+    --gp-p95-fill: var(--accent-p95);
   }
 }
 
@@ -69,7 +61,7 @@
   html {
     background-color: var(--surface-canvas);
     color: var(--ink-primary);
-    font-family: "Inter Variable", var(--font-sans);
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -78,18 +70,20 @@
   body {
     min-height: 100dvh;
     background-color: var(--surface-canvas);
-    font-feature-settings: "cv11", "ss01";
+    font-feature-settings: "ss01";
     overflow-x: clip;
   }
   h1, h2, h3, h4 {
+    font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.011em;
+    letter-spacing: -0.012em;
   }
   p, li, dd {
     text-wrap: pretty;
   }
   code, pre, kbd, samp {
-    font-family: "JetBrains Mono Variable", var(--font-mono);
+    font-family: var(--font-mono);
+    font-variant-ligatures: none;
   }
   ::selection {
     background-color: var(--accent-primary-soft);
@@ -98,13 +92,29 @@
 }
 
 @layer components {
+  /* Sentence-case field label: one step below body, no tracking, muted ink. */
   .gp-label {
-    font-size: 0.6875rem;
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
     line-height: 1rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: 0;
     color: var(--ink-muted);
+  }
+  /* Instrument readout: monospace, tabular, tight. */
+  .gp-readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  kbd.gp-kbd {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    padding: 0.1875rem 0.3125rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid currentColor;
+    opacity: 0.85;
   }
   .gp-node:focus-visible {
     outline: none;
@@ -133,7 +143,7 @@
   .gp-dialog-backdrop {
     background-color: color-mix(in oklch, var(--ink-primary) 38%, transparent);
   }
-  [data-theme="dark"] .gp-dialog-backdrop {
+  :root:not([data-theme="light"]) .gp-dialog-backdrop {
     background-color: color-mix(in oklch, var(--surface-inset) 72%, transparent);
   }
   .gp-fade {
@@ -161,30 +171,26 @@
   }
 }
 
-/* Skip link: fully clipped (0 hit area) until keyboard focus, then above the sticky chrome. */
+/* Skip link: parked above the viewport at full 44px touch size until keyboard focus,
+   then slides in above the sticky chrome. No 1px clip box, so the target is never undersized. */
 .gp-skip-link {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-.gp-skip-link:focus {
   position: fixed;
   left: 0.75rem;
   top: 0.75rem;
   z-index: 200;
-  width: auto;
-  height: auto;
-  min-height: 44px;
-  margin: 0;
-  padding: 0.75rem 1rem;
-  overflow: visible;
-  clip-path: none;
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  white-space: nowrap;
+  transform: translateY(calc(-100% - 1.5rem));
+}
+.gp-skip-link:focus {
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gp-skip-link {
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
 }

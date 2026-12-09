@@ -262,8 +262,8 @@ function useLive(): Record<NodeId, Live> {
       return {
         tone,
         status: p ? `${titleCase(p.status)} · circuit ${p.circuit_state.replace("_", "-")}` : "Loading",
-        sub: p ? `${p.circuit_state.replace("_", "-")} · 429 ${fmtPct(p.rate_429)}` : "—",
-        metric: p ? `P95 ${fmtNum(p.p95_ms)} ms` : "—",
+        sub: p ? `${p.circuit_state.replace("_", "-")} · 429 ${fmtPct(p.rate_429)}` : "n/a",
+        metric: p ? `P95 ${fmtNum(p.p95_ms)} ms` : "n/a",
         telemetry: p
           ? [
               { label: "P50 / P95 / P99", value: `${fmtNum(p.p50_ms)} / ${fmtNum(p.p95_ms)} / ${fmtNum(p.p99_ms)} ms` },
@@ -330,8 +330,8 @@ function useLive(): Record<NodeId, Live> {
       "eval-calibrator": {
         tone: !cal ? "neutral" : cal.release_gate_status === "PASS" ? "pass" : "block",
         status: cal ? `Release gate ${cal.release_gate_status}` : "Loading",
-        sub: cal ? `Wilson [${cal.wilson_ci_95.low.toFixed(2)}, ${cal.wilson_ci_95.high.toFixed(2)}]` : "—",
-        metric: cal ? `BSS ${cal.brier_skill_score.toFixed(3)} · ${cal.release_gate_status}` : "—",
+        sub: cal ? `Wilson [${cal.wilson_ci_95.low.toFixed(2)}, ${cal.wilson_ci_95.high.toFixed(2)}]` : "n/a",
+        metric: cal ? `BSS ${cal.brier_skill_score.toFixed(3)} · ${cal.release_gate_status}` : "n/a",
         telemetry: cal
           ? [
               { label: "Brier Skill Score", value: fmtDec(cal.brier_skill_score, 4) },
@@ -347,7 +347,7 @@ function useLive(): Record<NodeId, Live> {
         sub: `${fmtNum(pending)} pending approval`,
         metric: `${fmtNum(chain?.chain_length)} receipts`,
         telemetry: [
-          { label: "Receipt chain", value: chain ? `${chain.chain_length} · ${chain.verified ? "verified" : "broken"}` : "—" },
+          { label: "Receipt chain", value: chain ? `${chain.chain_length} · ${chain.verified ? "verified" : "broken"}` : "n/a" },
           { label: "Head hash", value: shortHash(chain?.head_hash, 8) },
           { label: "Pending approvals", value: fmtNum(pending) },
           { label: "Secret leak rate", value: fmtPct(evals?.metrics.secret_header_leak_rate ?? 0, 2) },
@@ -487,7 +487,7 @@ function PipelineSvg({
               y={r.y - 5}
               width={r.w + 10}
               height={r.h + 10}
-              rx={14}
+              rx={7}
               style={{ fill: "none", stroke: "var(--accent-focus-ring)", strokeWidth: 2.5 }}
             />
             <rect
@@ -495,7 +495,7 @@ function PipelineSvg({
               y={r.y}
               width={r.w}
               height={r.h}
-              rx={10}
+              rx={4}
               style={{
                 fill: "var(--surface-card)",
                 stroke: isSel ? "var(--gp-accent-ink)" : "var(--border-strong)",
@@ -534,13 +534,19 @@ function PipelineSvg({
   );
 }
 
-const PROOF = [
-  { value: "122", label: "Live B2B Tickets", canonical: "122 Live B2B Tickets" },
-  { value: "5x", label: "Monthly Throughput", canonical: "5x Monthly Throughput" },
-  { value: "47%", label: "Zero-Edit Rate (3 Reopened)", canonical: "47% Zero-Edit Rate (3 Reopened)" },
-  { value: "231", label: "SHA-256 Audit Receipts", canonical: "231 SHA-256 Audit Receipts" },
-  { value: "1,170", label: "Run Eval Lab · BSS 0.708", canonical: "1,170-Run Eval Lab · BSS 0.708" },
-];
+/** Anonymized production proof points, verbatim from docs/WALKTHROUGH_90S.md (the single source). */
+const PROOF_SOURCE = [
+  "122 Live B2B Tickets",
+  "5x Monthly Throughput",
+  "47% Zero-Edit Rate (3 Reopened)",
+  "231 SHA-256 Audit Receipts",
+  "1,170-Run Eval Lab · BSS 0.708",
+] as const;
+
+const PROOF = PROOF_SOURCE.map((canonical) => {
+  const m = /^([\d.,]+[x%]?)[\s-](.+)$/.exec(canonical);
+  return { canonical, value: m ? m[1] : canonical, label: m ? m[2] : "" };
+});
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -760,7 +766,7 @@ export function ArchitectureView() {
         {/* Proof band */}
         <div className="mt-4 border-t border-line px-4 pb-4 pt-3 sm:px-6" data-testid="proof-band">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 className="gp-label">Verified Real-World Engineering Proof</h3>
+            <h3 className="font-head text-sm font-semibold text-ink">Verified Real-World Engineering Proof</h3>
             <p className="text-xs text-ink-3">Anonymized production outcomes · zero employer names</p>
           </div>
           <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0">
@@ -771,7 +777,7 @@ export function ArchitectureView() {
                 className={cx("min-w-0", i === PROOF.length - 1 && "col-span-2 sm:col-span-1", i > 0 && "lg:border-l lg:border-line lg:pl-5")}
               >
                 <span className="sr-only">{p.canonical}</span>
-                <span aria-hidden="true" className="block text-2xl font-semibold tabular-nums tracking-tight text-ink">
+                <span aria-hidden="true" className="gp-readout block text-2xl font-medium text-ink">
                   {p.value}
                 </span>
                 <span aria-hidden="true" className="block text-xs font-medium text-ink-2">

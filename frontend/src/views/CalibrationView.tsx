@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { useApp } from "../state/AppState";
-import { Card, CardHeader, Kpi, Pill, cx } from "../components/ui";
+import { Card, CardHeader, Pill, TickerCell, cx } from "../components/ui";
 import { fmtDec, fmtPct } from "../lib/format";
 import type { CalibrationResponse, ReliabilityBin } from "../lib/types";
 import { ReliabilityChart } from "./calibration/ReliabilityChart";
@@ -14,13 +14,13 @@ function ReleaseGate({ cal }: { cal: CalibrationResponse }) {
       data-testid="release-gate"
       data-gate={cal.release_gate_status}
       className={cx(
-        "flex flex-col gap-3 rounded-l border px-4 py-3.5 sm:flex-row sm:items-center sm:px-5",
+        "flex flex-col gap-3 rounded-l border px-4 py-3 sm:flex-row sm:items-center",
         pass ? "border-transparent bg-pass-bg" : "border-transparent bg-block-bg",
       )}
     >
       <div className={cx("flex shrink-0 items-center gap-2.5", pass ? "text-pass" : "text-block")}>
         {pass ? <ShieldCheck size={22} aria-hidden="true" /> : <ShieldAlert size={22} aria-hidden="true" />}
-        <p className="text-base font-semibold tracking-tight">
+        <p className="font-head text-base font-semibold tracking-tight">
           Release Gate: <span className="tabular-nums">{cal.release_gate_status}</span>
         </p>
       </div>
@@ -51,7 +51,7 @@ function BinInspector({ bin }: { bin: ReliabilityBin | undefined }) {
           {within ? "Prediction inside CI" : "Miscalibrated bin"}
         </Pill>
       </div>
-      <p className="mt-1 text-base font-semibold tabular-nums text-ink">
+      <p className="gp-readout mt-1 text-base font-medium text-ink">
         Bin {bin.bin_index + 1} · p ∈ [{bin.bin_label.replace("-", ", ")})
       </p>
       <dl className="mt-2 grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm min-[420px]:grid-cols-2">
@@ -69,11 +69,11 @@ function BinInspector({ bin }: { bin: ReliabilityBin | undefined }) {
 function LoadingCard() {
   return (
     <Card className="p-5" aria-busy="true">
-      <p className="gp-label">Eval & Calibration Lab</p>
+      <p className="font-head text-sm font-semibold text-ink">Eval & Calibration</p>
       <p className="mt-1 text-sm text-ink-2">Loading calibration episodes…</p>
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="h-20 rounded-m bg-inset" />
+          <div key={i} className="h-16 rounded-m bg-inset" />
         ))}
       </div>
     </Card>
@@ -109,37 +109,41 @@ export function CalibrationView() {
     <div className="flex flex-col gap-4" data-testid="calibration-view">
       <ReleaseGate cal={cal} />
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi
+      <div
+        role="group"
+        aria-label="Calibration telemetry"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-l border border-line bg-line shadow-raised md:grid-cols-4"
+      >
+        <TickerCell
           testId="kpi-bss"
           label="Brier Skill Score"
           value={fmtDec(cal.brier_skill_score, 4)}
           tone={bssPass ? "pass" : "block"}
           hint={`floor 0.5000 · ${bssPass ? "pass" : "below floor"}`}
         />
-        <Kpi
+        <TickerCell
           testId="kpi-brier"
           label="Brier vs Reference"
           value={fmtDec(cal.brier_score, 4)}
           hint={`vs ${fmtDec(cal.brier_reference, 4)} climatology`}
         />
-        <Kpi
+        <TickerCell
           testId="kpi-wilson"
           label="Accuracy · Wilson 95% CI"
           value={fmtDec(cal.accuracy, 4)}
           hint={`[${fmtDec(ci.low, 4)}, ${fmtDec(ci.high, 4)}] · k=${ci.k}/n=${ci.n}`}
         />
-        <Kpi
+        <TickerCell
           testId="kpi-schema"
           label="JSON Schema Adherence"
           value={fmtPct(cal.schema_adherence_rate, 1)}
           tone={schemaPass ? "pass" : "block"}
           hint={`floor 95.0% · ${cal.episode_count} episodes`}
         />
-        <Kpi testId="kpi-pass1" label="Pass@1" value={fmtDec(cal.pass_at_1, 4)} hint="single-attempt success" />
-        <Kpi testId="kpi-pass3" label="Pass@3" value={fmtDec(cal.pass_at_3, 4)} hint="1 − (1 − p)³ any-of-3" />
-        <Kpi testId="kpi-passpow3" label="Pass^3 Stability" value={fmtDec(cal.pass_pow_3, 4)} hint="p³ all-of-3 consistency" />
-        <Kpi testId="kpi-episodes" label="Labeled Episodes" value={String(cal.episode_count)} hint={`${bins.length} reliability bins`} />
+        <TickerCell testId="kpi-pass1" label="Pass@1" value={fmtDec(cal.pass_at_1, 4)} hint="single-attempt success" />
+        <TickerCell testId="kpi-pass3" label="Pass@3" value={fmtDec(cal.pass_at_3, 4)} hint="1 − (1 − p)³ any-of-3" />
+        <TickerCell testId="kpi-passpow3" label="Pass^3 Stability" value={fmtDec(cal.pass_pow_3, 4)} hint="p³ all-of-3 consistency" />
+        <TickerCell testId="kpi-episodes" label="Labeled Episodes" value={String(cal.episode_count)} hint={`${bins.length} reliability bins`} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -155,7 +159,7 @@ export function CalibrationView() {
               </Pill>
             }
           />
-          <div className="flex flex-col gap-3 p-3 sm:p-5">
+          <div className="flex flex-col gap-3 p-3 sm:p-4">
             <ReliabilityChart bins={bins} selected={selected} onSelect={setSelected} profileLabel={profileMeta.short_label} />
             <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3">
               <span className="text-accent-ink">● observed frequency</span>
@@ -180,7 +184,7 @@ export function CalibrationView() {
               ) : null
             }
           />
-          <div className="p-3 sm:p-5" data-testid="latency-eval-chart">
+          <div className="p-3 sm:p-4" data-testid="latency-eval-chart">
             <LatencyEvalChart
               providers={data.matrix.providers}
               categories={evals?.categories ?? []}

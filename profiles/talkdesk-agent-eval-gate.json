@@ -166,7 +166,7 @@
   "outages": [
     {
       "id": "inc-td-1",
-      "title": "Runaway Retry Loop Tripling Token Spend \u2014 Gamma Reroute Workaround",
+      "title": "Runaway Retry Loop Tripling Token Spend: Gamma Reroute Workaround",
       "severity": "sev2",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-gamma",
@@ -179,7 +179,7 @@
     },
     {
       "id": "inc-td-2",
-      "title": "Silent Provider Beta Latency Drift \u2014 Alpha Shadow Failover",
+      "title": "Silent Provider Beta Latency Drift: Alpha Shadow Failover",
       "severity": "sev3",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-alpha",

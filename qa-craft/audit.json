@@ -1,0 +1,67 @@
+{
+  "seed": 20261207,
+  "totals": {
+    "captures": 5,
+    "console_errors": 0,
+    "horizontal_overflow": 0,
+    "clipped_header_controls": 0,
+    "small_touch_targets_mobile": 0
+  },
+  "captures": [
+    {
+      "file": "1440x900-dark-matrix.png",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "tab": "matrix",
+      "runtime": "live",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "clipped_header_controls": [],
+      "small_touch_targets": []
+    },
+    {
+      "file": "1440x900-light-matrix.png",
+      "viewport": "1440x900",
+      "theme": "light",
+      "tab": "matrix",
+      "runtime": "live",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "clipped_header_controls": [],
+      "small_touch_targets": []
+    },
+    {
+      "file": "1440x900-dark-repro.png",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "tab": "repro",
+      "runtime": "live",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "clipped_header_controls": [],
+      "small_touch_targets": []
+    },
+    {
+      "file": "390x844-dark-matrix.png",
+      "viewport": "390x844",
+      "theme": "dark",
+      "tab": "matrix",
+      "runtime": "live",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "clipped_header_controls": [],
+      "small_touch_targets": []
+    },
+    {
+      "file": "390x844-light-matrix.png",
+      "viewport": "390x844",
+      "theme": "light",
+      "tab": "matrix",
+      "runtime": "live",
+      "console_errors": [],
+      "horizontal_overflow_px": 0,
+      "clipped_header_controls": [],
+      "small_touch_targets": []
+    }
+  ]
+}

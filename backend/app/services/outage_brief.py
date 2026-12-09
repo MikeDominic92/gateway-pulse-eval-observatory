@@ -27,7 +27,7 @@ class GateError(Exception):
 def draft_brief(profile: dict[str, Any], outage: dict[str, Any]) -> str:
     steps = " ".join(f"{i}) {s}" for i, s in enumerate(outage["workaround_steps"], start=1))
     return (
-        f"[DRAFT - REQUIRES HUMAN APPROVAL] {outage['title']}. "
+        f"[DRAFT: REQUIRES HUMAN APPROVAL] {outage['title']}. "
         f"Status: investigating ({outage['severity'].upper()}) on the {profile['name']} lane. "
         f"Customer impact: {outage['customer_impact']} "
         f"Immediate workaround: shift affected traffic from {outage['affected_provider']} to "

@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ArrowRight, Bolt, CircleDollarSign, Repeat2, Zap } from "lucide-react";
-import { useApp } from "../state/AppState";
-import { api } from "../lib/api";
-import { useToast } from "../components/Toast";
-import { Button, Card, CardHeader, EmptyState, Kpi, Pill, UiSelect, UiSwitch, cx, type Tone } from "../components/ui";
+import { RETRY_CAP_OPTIONS, useApp, type SimConfig } from "../state/AppState";
+import { Button, Card, CardHeader, EmptyState, Pill, Segmented, StatusDot, TickerCell, UiSelect, UiSwitch, cx, type Tone } from "../components/ui";
+import { ReproKit } from "../components/ReproKit";
+import { RUN_SHORTCUT } from "../components/TopBar";
 import { fmtAction, fmtMs, fmtNum, fmtPct, fmtTime, fmtUsd } from "../lib/format";
-import { PROVIDER_LABELS, SCENARIO_LABELS } from "../lib/seed";
+import { fallbackFor, PROVIDER_LABELS, SCENARIO_LABELS } from "../lib/seed";
 import type { CircuitState, ProviderId, ProviderRow, ProviderStatus, RoutingPolicy, ScenarioId } from "../lib/types";
 import { PROVIDER_IDS, SCENARIO_IDS } from "../lib/types";
 
@@ -17,10 +17,10 @@ function PercentileBar({ row, max }: { row: ProviderRow; max: number }) {
   const pct = (v: number) => `${Math.min(100, (v / max) * 100).toFixed(2)}%`;
   return (
     <div className="w-full min-w-28" aria-hidden="true">
-      <div className="relative h-2.5 rounded-full bg-inset">
-        <div className="absolute inset-y-0 left-0 rounded-full bg-p95" style={{ width: pct(row.p95_ms) }} />
-        <div className="absolute inset-y-0 left-0 rounded-full bg-action" style={{ width: pct(row.p50_ms) }} />
-        <div className="absolute -inset-y-0.5 w-0.5 rounded-full bg-ink" style={{ left: pct(row.p99_ms) }} />
+      <div className="relative h-2 rounded-[1px] bg-inset">
+        <div className="absolute inset-y-0 left-0 bg-p95" style={{ width: pct(row.p95_ms) }} />
+        <div className="absolute inset-y-0 left-0 bg-action" style={{ width: pct(row.p50_ms) }} />
+        <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: pct(row.p99_ms) }} />
       </div>
     </div>
   );
@@ -28,7 +28,7 @@ function PercentileBar({ row, max }: { row: ProviderRow; max: number }) {
 
 function LatencyTriplet({ row }: { row: ProviderRow }) {
   return (
-    <span className="whitespace-nowrap text-xs tabular-nums text-ink-2">
+    <span className="gp-readout whitespace-nowrap text-xs text-ink-2">
       <span className="font-semibold text-ink">{row.p50_ms.toFixed(1)}</span> / {row.p95_ms.toFixed(1)} / {row.p99_ms.toFixed(1)} ms
     </span>
   );
@@ -41,27 +41,27 @@ function ProviderMatrix({ rows }: { rows: ProviderRow[] }) {
       <CardHeader
         id="matrix-title"
         title="Health & Latency Matrix"
-        description="Live circuit state, TTFT, P50/P95/P99 percentile bars, 429 rate and token economics per upstream."
+        description="Circuit state, TTFT, P50/P95/P99 latency, 429 rate and token economics per upstream."
         actions={
           <span className="flex items-center gap-3 text-xs text-ink-2">
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-4 rounded-full bg-action" aria-hidden="true" /> P50
+              <span className="inline-block h-2 w-4 rounded-[1px] bg-action" aria-hidden="true" /> P50
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-4 rounded-full bg-p95" aria-hidden="true" /> P95
+              <span className="inline-block h-2 w-4 rounded-[1px] bg-p95" aria-hidden="true" /> P95
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-3 w-0.5 rounded-full bg-ink" aria-hidden="true" /> P99
+              <span className="inline-block h-3 w-0.5 bg-ink" aria-hidden="true" /> P99
             </span>
           </span>
         }
       />
       {/* Full-info provider cards below 1024px so phones and tablets never get clipped table columns */}
-      <ul className="divide-y divide-line lg:hidden" aria-label="Provider matrix (cards)">
+      <ul className="divide-y divide-line lg:hidden" aria-label="Provider matrix">
         {rows.map((r) => (
           <li
             key={r.provider_id}
-            className="grid gap-x-6 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-2 md:py-4"
+            className="grid gap-x-6 gap-y-2 px-4 py-3 md:grid-cols-2"
             data-testid={`provider-card-${r.provider_id}`}
           >
             <div className="min-w-0 space-y-2">
@@ -105,7 +105,7 @@ function ProviderMatrix({ rows }: { rows: ProviderRow[] }) {
           <thead>
             <tr className="border-b border-line text-left">
               {["Provider", "Status", "Circuit", "TTFT", "Latency P50 / P95 / P99", "429 rate", "Token burn", "Cost / 1M", "Requests"].map((h) => (
-                <th key={h} scope="col" className="gp-label whitespace-nowrap px-4 py-2.5 font-semibold">
+                <th key={h} scope="col" className="gp-label whitespace-nowrap px-4 py-2 font-medium">
                   {h}
                 </th>
               ))}
@@ -128,17 +128,17 @@ function ProviderMatrix({ rows }: { rows: ProviderRow[] }) {
                     {r.circuit_state.replace("_", "-")}
                   </Pill>
                 </td>
-                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-ink">{fmtMs(r.ttft_ms)}</td>
+                <td className="gp-readout whitespace-nowrap px-4 py-3 text-ink">{fmtMs(r.ttft_ms)}</td>
                 <td className="w-72 px-4 py-3">
                   <div className="flex flex-col gap-1.5">
                     <LatencyTriplet row={r} />
                     <PercentileBar row={r} max={max} />
                   </div>
                 </td>
-                <td className={cx("px-4 py-3 tabular-nums", r.rate_429 >= 0.15 ? "font-semibold text-block" : "text-ink")}>{fmtPct(r.rate_429)}</td>
-                <td className="px-4 py-3 tabular-nums text-ink">{fmtUsd(r.token_burn_usd)}</td>
-                <td className="px-4 py-3 tabular-nums text-ink">{fmtUsd(r.cost_per_1m_usd)}</td>
-                <td className="px-4 py-3 tabular-nums text-ink">{fmtNum(r.request_count)}</td>
+                <td className={cx("gp-readout px-4 py-3", r.rate_429 >= 0.15 ? "font-semibold text-block" : "text-ink")}>{fmtPct(r.rate_429)}</td>
+                <td className="gp-readout px-4 py-3 text-ink">{fmtUsd(r.token_burn_usd)}</td>
+                <td className="gp-readout px-4 py-3 text-ink">{fmtUsd(r.cost_per_1m_usd)}</td>
+                <td className="gp-readout px-4 py-3 text-ink">{fmtNum(r.request_count)}</td>
               </tr>
             ))}
           </tbody>
@@ -148,89 +148,205 @@ function ProviderMatrix({ rows }: { rows: ProviderRow[] }) {
   );
 }
 
-function FaultSimulator() {
-  const { profile, profileMeta, refreshProfile, setLastSimulation, lastSimulation, setSelectedTraceId, setTab } = useApp();
-  const toast = useToast();
-  const [scenario, setScenario] = useState<ScenarioId>(profileMeta.default_fault_scenario);
-  const [target, setTarget] = useState<ProviderId>("provider-beta");
-  const [guard, setGuard] = useState(true);
-  const [busy, setBusy] = useState(false);
+type Verdict = { key: string; label: string; tone: Tone; text: string };
 
-  useEffect(() => {
-    setScenario(profileMeta.default_fault_scenario);
-    setTarget("provider-beta");
-    setGuard(true);
-  }, [profileMeta]);
+const UPSTREAM_SCENARIOS: ReadonlySet<ScenarioId> = new Set(["upstream_429_burst", "mid_stream_sse_eof", "ttft_edge_spike"]);
 
+/** Pre-flight routing verdict from current telemetry and the operator's guard settings (recomputed on every change). */
+function preflight(cfg: SimConfig, providers: ProviderRow[]): { verdicts: Verdict[]; cost: "within" | "reroute" | "block" | "alert" } {
+  const row = providers.find((p) => p.provider_id === cfg.target);
+  const gamma = providers.find((p) => p.provider_id === "provider-gamma");
+  const fallback = fallbackFor(cfg.target);
+  const price = row?.cost_per_1m_usd ?? 0;
+
+  let breaker: Verdict;
+  if (cfg.scenario === "client_schema_400") {
+    breaker = { key: "breaker", label: "Breaker", tone: "pass", text: "Stays closed: client payload faults never trip it, no failover." };
+  } else if (UPSTREAM_SCENARIOS.has(cfg.scenario)) {
+    breaker =
+      row?.circuit_state === "open"
+        ? { key: "breaker", label: "Breaker", tone: "warn", text: `${cfg.target} already open; traffic fails over to ${fallback}.` }
+        : {
+            key: "breaker",
+            label: "Breaker",
+            tone: "warn",
+            text: `${cfg.target} ${row?.circuit_state === "half_open" ? "half open" : "closed"}; this fault trips it and fails over to ${fallback}.`,
+          };
+  } else if (cfg.scenario === "gateway_timeout_504") {
+    breaker = { key: "breaker", label: "Breaker", tone: "warn", text: `Gateway retries an alternate hop once, inside cap ${cfg.retryCap}.` };
+  } else {
+    breaker = cfg.guard
+      ? { key: "breaker", label: "Breaker", tone: "warn", text: `Retry storm opens it; overflow moves to provider-gamma.` }
+      : { key: "breaker", label: "Breaker", tone: "block", text: "Guard off: the retry storm keeps hitting the same upstream." };
+  }
+
+  let cost: "within" | "reroute" | "block" | "alert";
+  let costVerdict: Verdict;
+  const vs = `${fmtUsd(price)} vs ${fmtUsd(cfg.ceiling)} /1M`;
+  if (price <= cfg.ceiling) {
+    cost = "within";
+    costVerdict = { key: "cost", label: "Cost guard", tone: "pass", text: `Within ceiling: list ${vs}.` };
+  } else if (!cfg.guard) {
+    cost = "alert";
+    costVerdict = { key: "cost", label: "Cost guard", tone: "block", text: `Over ceiling (${vs}); guard off, alert only.` };
+  } else if (gamma && gamma.cost_per_1m_usd <= cfg.ceiling && cfg.target !== "provider-gamma") {
+    cost = "reroute";
+    costVerdict = { key: "cost", label: "Cost guard", tone: "warn", text: `Over ceiling (${vs}); reroutes to provider-gamma at ${fmtUsd(gamma.cost_per_1m_usd)}.` };
+  } else {
+    cost = "block";
+    costVerdict = { key: "cost", label: "Cost guard", tone: "block", text: `Over ceiling (${vs}) with no compliant lane; request blocked.` };
+  }
+
+  const retry: Verdict =
+    cfg.scenario === "runaway_retry_cost_guard" && !cfg.guard
+      ? { key: "retry", label: "Retry cap", tone: "block", text: `Cap ${cfg.retryCap} not enforced while the guard is off.` }
+      : {
+          key: "retry",
+          label: "Retry cap",
+          tone: cfg.retryCap >= 4 ? "warn" : "pass",
+          text: `${cfg.retryCap} ${cfg.retryCap === 1 ? "retry" : "retries"} per provider, then fail over${cfg.retryCap >= 4 ? "; high caps multiply token spend" : ""}.`,
+        };
+  return { verdicts: [breaker, costVerdict, retry], cost };
+}
+
+function CeilingInput({ value, onCommit }: { value: number; onCommit: (v: number) => void }) {
+  const id = useId();
+  const errId = useId();
+  const [draft, setDraft] = useState(value.toFixed(2));
+  useEffect(() => setDraft(value.toFixed(2)), [value]);
+  const n = Number(draft);
+  const error = draft.trim() === "" || !Number.isFinite(n) || n <= 0 || n > 1000 ? "Enter a ceiling between 0.01 and 1000." : null;
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <label htmlFor={id} className="gp-label">
+        Cost ceiling ($/1M tokens)
+      </label>
+      <div className="relative">
+        <span aria-hidden="true" className="gp-readout pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-ink-3">
+          $
+        </span>
+        <input
+          id={id}
+          data-testid="sim-ceiling"
+          type="number"
+          inputMode="decimal"
+          min={0.01}
+          max={1000}
+          step={0.25}
+          value={draft}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errId : undefined}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const v = Number(e.target.value);
+            if (e.target.value.trim() !== "" && Number.isFinite(v) && v > 0 && v <= 1000) onCommit(v);
+          }}
+          onBlur={() => {
+            if (error) setDraft(value.toFixed(2));
+          }}
+          className="gp-readout min-h-11 w-full rounded-m border border-control bg-card py-2 pl-6 pr-3 text-sm text-ink hover:bg-inset aria-[invalid]:border-block lg:min-h-10"
+        />
+      </div>
+      {error ? (
+        <p id={errId} className="text-xs font-medium text-block">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function FaultSimulator({ providers }: { providers: ProviderRow[] }) {
+  const { profile, profileMeta, lastSimulation, setSelectedTraceId, setTab, simConfig, setSimConfig, simBusy, runSimulation, chain } = useApp();
   const sim = lastSimulation && lastSimulation.profile === profile ? lastSimulation : null;
+  const { verdicts, cost } = preflight(simConfig, providers);
+  const guard = sim?.guard_config ?? {
+    enforce_cost_guard: simConfig.guard,
+    max_cost_per_1m_usd: simConfig.ceiling,
+    retry_cap: simConfig.retryCap,
+  };
 
   return (
     <Card aria-labelledby="sim-title" data-testid="fault-simulator">
       <CardHeader
         id="sim-title"
-        title="Inject Fault & Run Failover"
-        description="POST /api/gateway/simulate. Updates the matrix, failover log and cost-guard alerts live."
+        eyebrow="POST /api/gateway/simulate"
+        title="Fault Simulator"
+        description="Inject a fault with your guard settings; matrix, failover log and cost alerts update live."
       />
-      <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5">
+      <div className="grid gap-3 p-4 sm:grid-cols-2">
         <UiSelect<ScenarioId>
           label="Fault scenario"
           testId="sim-scenario"
-          value={scenario}
-          onChange={setScenario}
+          value={simConfig.scenario}
+          onChange={(v) => setSimConfig({ scenario: v })}
           options={SCENARIO_IDS.map((s) => ({ value: s, label: SCENARIO_LABELS[s], hint: s }))}
         />
         <UiSelect<ProviderId>
           label="Target provider"
           testId="sim-target"
-          value={target}
-          onChange={setTarget}
+          value={simConfig.target}
+          onChange={(v) => setSimConfig({ target: v })}
           options={PROVIDER_IDS.map((p) => ({ value: p, label: PROVIDER_LABELS[p], hint: p }))}
+        />
+        <CeilingInput value={simConfig.ceiling} onCommit={(v) => setSimConfig({ ceiling: v })} />
+        <Segmented<number>
+          label="Max retry cap"
+          testId="sim-retry-cap"
+          value={simConfig.retryCap}
+          onChange={(v) => setSimConfig({ retryCap: v })}
+          options={RETRY_CAP_OPTIONS.map((n) => ({ value: n, label: String(n) }))}
         />
         <div className="sm:col-span-2">
           <UiSwitch
-            checked={guard}
-            onChange={setGuard}
+            checked={simConfig.guard}
+            onChange={(v) => setSimConfig({ guard: v })}
             testId="sim-cost-guard"
             label="Enforce cost guard"
-            description={`Retry cap 2 · ceiling $${profileMeta.budget_ceiling_usd_per_1m.toFixed(2)} / 1M tokens`}
+            description={`Profile default ${fmtUsd(profileMeta.budget_ceiling_usd_per_1m)}/1M · reroute or block above the ceiling`}
           />
         </div>
+
+        <section
+          aria-label="Pre-flight routing verdict"
+          data-testid="preflight-verdict"
+          data-cost-verdict={cost}
+          className="rounded-m border border-line bg-inset sm:col-span-2"
+        >
+          <p className="border-b border-line px-3 py-1.5 text-xs font-medium text-ink-3">Pre-flight verdict for {simConfig.target}</p>
+          <ul className="divide-y divide-line">
+            {verdicts.map((v) => (
+              <li key={v.key} className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-2 px-3 py-1.5 text-[0.8125rem]" data-testid={`verdict-${v.key}`}>
+                <span className="flex items-center gap-1.5 text-xs text-ink-3">
+                  <StatusDot tone={v.tone} className="size-1.5" />
+                  {v.label}
+                </span>
+                <span className="text-ink">{v.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <Button
           variant="primary"
           className="sm:col-span-2"
           data-testid="simulate-btn"
-          disabled={busy}
+          disabled={simBusy}
+          aria-keyshortcuts="Meta+Enter Control+Enter"
           icon={<Zap size={16} aria-hidden="true" />}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const res = await api.simulate({
-                profile,
-                scenario,
-                target_provider: target,
-                enforce_cost_guard: guard,
-                max_cost_per_1m_usd: profileMeta.budget_ceiling_usd_per_1m,
-              });
-              setLastSimulation(res);
-              await refreshProfile();
-              toast.push(`${SCENARIO_LABELS[scenario]} injected on ${target}: ${res.trace.trace_id}`, "pass");
-            } catch {
-              toast.push("Simulation failed; demo engine unavailable", "warn");
-            } finally {
-              setBusy(false);
-            }
-          }}
+          onClick={() => void runSimulation()}
         >
-          {busy ? "Simulating…" : "Inject Fault & Simulate"}
+          {simBusy ? "Injecting fault" : "Inject Fault & Simulate"}
+          <kbd className="gp-kbd ml-1 hidden sm:inline">{RUN_SHORTCUT}</kbd>
         </Button>
       </div>
 
-      <div className="border-t border-line p-4 sm:p-5" aria-live="polite">
+      <div className="border-t border-line p-4" aria-live="polite">
         {sim ? (
           <div data-testid="sim-summary" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="gp-label">Simulation summary</p>
-              <code className="text-xs tabular-nums text-ink-2">{sim.simulation_id}</code>
+              <p className="text-sm font-semibold text-ink">Result</p>
+              <code className="text-xs tabular-nums text-ink-3">{sim.simulation_id}</code>
             </div>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
               <div className="min-w-0">
@@ -239,7 +355,7 @@ function FaultSimulator() {
               </div>
               <div>
                 <dt className="text-xs text-ink-3">HTTP status</dt>
-                <dd className="tabular-nums font-semibold text-ink">{sim.trace.http_status}</dd>
+                <dd className="gp-readout font-semibold text-ink">{sim.trace.http_status}</dd>
               </div>
               <div className="min-w-0">
                 <dt className="text-xs text-ink-3">Fault code</dt>
@@ -253,13 +369,27 @@ function FaultSimulator() {
                   </Pill>
                 </dd>
               </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-ink-3">Retries</dt>
+                <dd className="gp-readout text-ink" data-testid="sim-retries">
+                  {sim.trace.retry_count} of cap {guard.retry_cap}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-xs text-ink-3">Ceiling</dt>
+                <dd className="gp-readout text-ink">
+                  {fmtUsd(guard.max_cost_per_1m_usd)}/1M {guard.enforce_cost_guard ? "enforced" : "alert only"}
+                </dd>
+              </div>
               <div className="col-span-2">
                 <dt className="text-xs text-ink-3">Failover</dt>
                 <dd className="text-ink">
                   {sim.failover_event ? (
                     <span className="tabular-nums">
                       {sim.failover_event.from_provider} → {sim.failover_event.to_provider} in {fmtMs(sim.failover_event.recovery_ms)} ·{" "}
-                      <span className="font-semibold text-pass">policy compliant</span>
+                      <span className={cx("font-semibold", sim.failover_event.policy_compliant ? "text-pass" : "text-block")}>
+                        {sim.failover_event.policy_compliant ? "policy compliant" : "policy violation"}
+                      </span>
                     </span>
                   ) : (
                     <span>No failover: client faults must not trip the breaker (policy compliant).</span>
@@ -277,6 +407,18 @@ function FaultSimulator() {
                 </div>
               ) : null}
             </dl>
+            <ReproKit
+              testIdPrefix="sim-kit"
+              ctx={{
+                profile: profileMeta,
+                trace: sim.trace,
+                guard,
+                verdict: sim.isolation_verdict,
+                failover: sim.failover_event,
+                costAlert: sim.cost_guard_alert,
+                chainHead: chain?.head_hash ?? null,
+              }}
+            />
             <Button
               variant="soft"
               className="w-full sm:w-auto"
@@ -292,7 +434,7 @@ function FaultSimulator() {
           </div>
         ) : (
           <p className="text-sm text-ink-2">
-            Pick a scenario and inject it. The summary, isolation verdict and failover outcome appear here instantly.
+            Set the guard, then inject. The isolation verdict, failover outcome and copyable repros appear here.
           </p>
         )}
       </div>
@@ -304,17 +446,17 @@ function RoutingPolicies({ policies }: { policies: RoutingPolicy[] }) {
   return (
     <Card aria-labelledby="pol-title" data-testid="routing-policies">
       <CardHeader id="pol-title" title="Active Routing Policies" />
-      <ul className="grid gap-2 p-4 sm:grid-cols-3 sm:p-5 lg:grid-cols-1">
+      <ul className="divide-y divide-line">
         {policies.map((p) => (
-          <li key={p.id} className="rounded-m border border-line bg-inset px-3 py-2">
+          <li key={p.id} className="px-4 py-2.5">
             <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               <Bolt size={14} aria-hidden="true" className="shrink-0 text-accent-ink" />
               {p.name}
             </p>
-            <p className="mt-0.5 text-xs tabular-nums text-ink-2">
+            <p className="mt-0.5 font-code text-xs text-ink-2">
               {p.primary_provider} → {p.fallback_provider}
             </p>
-            <p className="text-xs tabular-nums text-ink-3">
+            <p className="font-code text-xs text-ink-3">
               breaker {fmtPct(p.breaker_threshold_429, 0)} · retry cap {p.retry_cap} · {fmtUsd(p.max_cost_per_1m_usd)}/1M
             </p>
           </li>
@@ -330,25 +472,30 @@ export function MatrixView() {
   const { summary, providers, failover_events, cost_guard_alerts, routing_policies } = data.matrix;
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-7" data-testid="kpi-strip">
-        <Kpi label="Global P50" value={fmtMs(summary.global_p50_ms)} testId="kpi-p50" />
-        <Kpi label="Global P95" value={fmtMs(summary.global_p95_ms)} testId="kpi-p95" />
-        <Kpi label="Global P99" value={fmtMs(summary.global_p99_ms)} testId="kpi-p99" />
-        <Kpi
+      <div
+        role="group"
+        aria-label="Gateway telemetry"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-l border border-line bg-line shadow-raised sm:grid-cols-4 xl:grid-cols-7"
+        data-testid="kpi-strip"
+      >
+        <TickerCell label="Global P50" value={fmtMs(summary.global_p50_ms)} testId="kpi-p50" />
+        <TickerCell label="Global P95" value={fmtMs(summary.global_p95_ms)} testId="kpi-p95" />
+        <TickerCell label="Global P99" value={fmtMs(summary.global_p99_ms)} testId="kpi-p99" />
+        <TickerCell
           label="HTTP 429 Rate"
           value={fmtPct(summary.http_429_rate)}
           tone={summary.http_429_rate >= 0.1 ? "warn" : undefined}
           testId="kpi-429"
         />
-        <Kpi
+        <TickerCell
           label="Failover Policy"
           value={fmtPct(summary.failover_success_rate, 0)}
           tone={summary.failover_success_rate >= 1 ? "pass" : "block"}
           hint={`${failover_events.length} events compliant`}
           testId="kpi-failover"
         />
-        <Kpi label="24h Token Burn" value={fmtUsd(summary.projected_token_burn_usd)} hint="projected" testId="kpi-burn" />
-        <Kpi
+        <TickerCell label="24h Token Burn" value={fmtUsd(summary.projected_token_burn_usd)} hint="projected" testId="kpi-burn" />
+        <TickerCell
           label="Active Breakers"
           value={fmtNum(summary.active_circuit_breakers)}
           tone={summary.active_circuit_breakers > 0 ? "warn" : "pass"}
@@ -362,7 +509,7 @@ export function MatrixView() {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="space-y-4">
-          <FaultSimulator />
+          <FaultSimulator providers={providers} />
           <RoutingPolicies policies={routing_policies} />
         </div>
         <div className="space-y-4">
@@ -370,7 +517,7 @@ export function MatrixView() {
             <CardHeader id="fo-title" title="Recent Failover Events" actions={<Pill tone="pass">100% policy compliant</Pill>} />
             <ul className="divide-y divide-line">
               {failover_events.slice(0, 6).map((f) => (
-                <li key={f.id} className="flex items-start gap-3 px-4 py-2.5 sm:px-5">
+                <li key={f.id} className="flex items-start gap-3 px-4 py-2.5">
                   <Repeat2 size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-accent-ink" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
@@ -383,7 +530,7 @@ export function MatrixView() {
                       </Pill>
                     </div>
                     <p className="mt-0.5 text-sm text-ink-2">{f.trigger_reason}</p>
-                    <p className="mt-0.5 break-words text-xs tabular-nums text-ink-3">
+                    <p className="mt-0.5 break-words font-code text-xs text-ink-3">
                       {f.trace_id} · recovered in {fmtMs(f.recovery_ms)} · {fmtTime(f.created_at)}
                     </p>
                   </div>
@@ -395,7 +542,7 @@ export function MatrixView() {
             <CardHeader id="cg-title" title="Cost-Guard Alerts" />
             <ul className="divide-y divide-line">
               {cost_guard_alerts.slice(0, 5).map((a) => (
-                <li key={a.id} className="flex items-start gap-3 px-4 py-2.5 sm:px-5">
+                <li key={a.id} className="flex items-start gap-3 px-4 py-2.5">
                   <CircleDollarSign
                     size={16}
                     aria-hidden="true"
@@ -411,7 +558,7 @@ export function MatrixView() {
                       </Pill>
                     </div>
                     <p className="mt-0.5 text-sm text-ink-2">{fmtAction(a.action_taken)}.</p>
-                    <p className="mt-0.5 text-xs tabular-nums text-ink-3">
+                    <p className="mt-0.5 font-code text-xs text-ink-3">
                       {fmtUsd(a.observed_cost_per_1m)} observed vs {fmtUsd(a.ceiling_cost_per_1m)} ceiling / 1M
                     </p>
                   </div>

@@ -79,7 +79,7 @@ function TraceList({ traces, selected, onSelect }: { traces: Trace[]; selected: 
                     {t.fallback_provider_id ? ` → ${t.fallback_provider_id}` : ""}
                   </span>
                   <span className="tabular-nums text-ink-3">
-                    TTFT {t.ttft_ms ? t.ttft_ms.toFixed(0) : "—"} · {t.total_latency_ms.toFixed(0)} ms
+                    TTFT {t.ttft_ms ? t.ttft_ms.toFixed(0) : "n/a"} · {t.total_latency_ms.toFixed(0)} ms
                   </span>
                 </span>
                 {t.fault_code ? (
@@ -247,7 +247,7 @@ function Isolator({ trace, preset }: { trace: Trace; preset: IsolationVerdict | 
           </Button>
         }
       />
-      <div className="p-4 sm:p-5" aria-live="polite">
+      <div className="p-4" aria-live="polite">
         {verdict ? (
           <div className="space-y-4" data-testid="isolation-result" data-verdict={verdict.verdict}>
             <div className={cx("rounded-m border px-4 py-3", noFault ? "border-line bg-pass-bg" : "border-line bg-block-bg")}>

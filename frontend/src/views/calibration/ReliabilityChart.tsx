@@ -29,6 +29,35 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
   const ticks = [0, 0.2, 0.4, 0.6, 0.8, 1];
   const fontSize = width < 360 ? 10.5 : 11.5;
   const binW = pw / Math.max(1, bins.length);
+  /** HIT x HIT box per bin. Where two bins would overlap, the shared edge sits at their midpoint so neither covers the other. */
+  const hitBox = (i: number) => {
+    const cx = x(bins[i].mean_predicted);
+    const cy = y(bins[i].observed_frequency);
+    const box = { x0: cx - HIT / 2, x1: cx + HIT / 2, y0: cy - HIT / 2, y1: cy + HIT / 2 };
+    bins.forEach((o, j) => {
+      if (j === i) return;
+      const ox = x(o.mean_predicted);
+      const oy = y(o.observed_frequency);
+      const dx = ox - cx;
+      const dy = oy - cy;
+      if (Math.abs(dx) >= HIT || Math.abs(dy) >= HIT) return;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        if (dx > 0) box.x1 = Math.min(box.x1, cx + dx / 2);
+        else box.x0 = Math.max(box.x0, cx + dx / 2);
+      } else if (dy > 0) box.y1 = Math.min(box.y1, cy + dy / 2);
+      else box.y0 = Math.max(box.y0, cy + dy / 2);
+    });
+    // Keep a full HIT target: grow away from the split edge so neighbors abut instead of overlapping.
+    if (box.x1 - box.x0 < HIT) {
+      if (box.x0 > cx - HIT / 2) box.x1 = box.x0 + HIT;
+      else box.x0 = box.x1 - HIT;
+    }
+    if (box.y1 - box.y0 < HIT) {
+      if (box.y0 > cy - HIT / 2) box.y1 = box.y0 + HIT;
+      else box.y0 = box.y1 - HIT;
+    }
+    return box;
+  };
 
   return (
     <div ref={ref} className="w-full">
@@ -178,6 +207,7 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
           const cx = x(b.mean_predicted);
           const cy = y(b.observed_frequency);
           const active = i === selected;
+          const hit = hitBox(i);
           const gap = b.observed_frequency - b.mean_predicted;
           const select = () => onSelect(i);
           return (
@@ -197,14 +227,14 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
               onClick={select}
               onKeyDown={(e) => activateOnKey(e, select)}
             >
-              <rect x={cx - HIT / 2} y={cy - HIT / 2} width={HIT} height={HIT} rx={10} style={{ fill: "transparent" }} />
+              <rect x={hit.x0} y={hit.y0} width={hit.x1 - hit.x0} height={hit.y1 - hit.y0} rx={4} style={{ fill: "transparent" }} />
               <rect
                 className="gp-node-ring"
-                x={cx - HIT / 2 + 2}
-                y={cy - HIT / 2 + 2}
-                width={HIT - 4}
-                height={HIT - 4}
-                rx={9}
+                x={hit.x0 + 2}
+                y={hit.y0 + 2}
+                width={Math.max(0, hit.x1 - hit.x0 - 4)}
+                height={Math.max(0, hit.y1 - hit.y0 - 4)}
+                rx={4}
                 fill="none"
                 strokeWidth={2}
                 style={{ stroke: "var(--accent-focus-ring)" }}

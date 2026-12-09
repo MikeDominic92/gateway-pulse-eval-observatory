@@ -235,7 +235,7 @@ class SimulationError(Exception):
 
 def simulate(db: Database, profile: dict[str, Any], *, scenario: str, target_provider: str | None = None,
              enforce_cost_guard: bool = True, max_cost_per_1m_usd: float | None = None,
-             created_at: str | None = None) -> dict[str, Any]:
+             retry_cap: int | None = None, created_at: str | None = None) -> dict[str, Any]:
     if scenario not in SCENARIO_FAULTS:
         raise SimulationError(422, f"Unsupported scenario '{scenario}'. Supported: {', '.join(SCENARIO_FAULTS)}")
     target = target_provider or "provider-beta"
@@ -244,11 +244,15 @@ def simulate(db: Database, profile: dict[str, Any], *, scenario: str, target_pro
     ceiling = float(max_cost_per_1m_usd) if max_cost_per_1m_usd is not None else float(profile["budget_ceiling_usd_per_1m"])
     if ceiling <= 0:
         raise SimulationError(422, "max_cost_per_1m_usd must be positive")
+    if retry_cap is not None and not 1 <= int(retry_cap) <= 4:
+        raise SimulationError(422, "retry_cap must be between 1 and 4")
 
     pid, code = profile["id"], profile["code"]
     pols = policies(db, pid)
     policy = pols[0]
-    retry_cap = policy["retry_cap"]
+    policy_cap = policy["retry_cap"]
+    # Operator override from the simulator controls; the seeded policy cap keeps the trace shape deterministic.
+    retry_cap = int(retry_cap) if retry_cap is not None else policy_cap
     n_sim = int(db.scalar("SELECT COUNT(*) AS n FROM request_traces WHERE profile = ? AND is_simulated = 1", (pid,)) or 0) + 1
     max_seq = int(db.scalar("SELECT MAX(seq_no) AS m FROM request_traces WHERE profile = ?", (pid,)) or 0)
     sim_key = f"{SEED}|{pid}|{scenario}|{target}|{n_sim}"
@@ -261,7 +265,7 @@ def simulate(db: Database, profile: dict[str, Any], *, scenario: str, target_pro
     if fault == "CLIENT_SCHEMA_400" and code == "dg":
         fault = "CLIENT_AUDIO_PAYLOAD_400"
     t = build_trace(profile, trace_id=trace_id, seq_no=max_seq + 1, provider_id=target, fault_code=fault, rng=rng,
-                    created_at=created_at, retry_cap=retry_cap, is_simulated=True)
+                    created_at=created_at, retry_cap=policy_cap, is_simulated=True)
     t["comparison_provider_status"] = 200
     layer = t["fault_layer"]
     fallback = "provider-alpha" if target != "provider-alpha" else "provider-beta"
@@ -349,6 +353,7 @@ def simulate(db: Database, profile: dict[str, Any], *, scenario: str, target_pro
         "target_provider": target,
         "enforce_cost_guard": enforce_cost_guard,
         "max_cost_per_1m_usd": ceiling,
+        "guard_config": {"enforce_cost_guard": enforce_cost_guard, "max_cost_per_1m_usd": ceiling, "retry_cap": retry_cap},
         "trace": trace,
         "failover_event": _failover_row(dict(failover, policy_compliant=failover["policy_compliant"])) if failover else None,
         "cost_guard_alert": _alert_row(alert) if alert else None,

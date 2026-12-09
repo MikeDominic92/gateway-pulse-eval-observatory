@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, detectMode, getMode, onModeChange } from "../lib/api";
-import { PROFILES } from "../lib/seed";
+import { PROFILES, SCENARIO_LABELS } from "../lib/seed";
+import { useToast } from "../components/Toast";
 import type {
   CalibrationResponse,
   EvalsResponse,
@@ -8,7 +9,9 @@ import type {
   OutagesResponse,
   Profile,
   ProfileId,
+  ProviderId,
   RuntimeMode,
+  ScenarioId,
   SimulateResponse,
   TracesResponse,
   VerifyResponse,
@@ -18,6 +21,29 @@ import { PROFILE_IDS } from "../lib/types";
 export type TabId = "matrix" | "traces" | "calibration" | "repro" | "architecture";
 export const TAB_IDS: readonly TabId[] = ["matrix", "traces", "calibration", "repro", "architecture"];
 export type Theme = "light" | "dark";
+
+/** Operator-tunable fault simulator configuration (shared so Cmd/Ctrl+Enter can run it from any view). */
+export interface SimConfig {
+  scenario: ScenarioId;
+  target: ProviderId;
+  guard: boolean;
+  /** Cost ceiling in USD per 1M tokens. */
+  ceiling: number;
+  /** Max retry attempts before the gateway stops retrying (1 to 4). */
+  retryCap: number;
+}
+
+export const RETRY_CAP_OPTIONS = [1, 2, 3, 4] as const;
+
+function defaultSimConfig(meta: Profile): SimConfig {
+  return {
+    scenario: meta.default_fault_scenario,
+    target: "provider-beta",
+    guard: true,
+    ceiling: meta.budget_ceiling_usd_per_1m,
+    retryCap: 2,
+  };
+}
 
 interface ProfileData {
   profile: ProfileId;
@@ -49,6 +75,10 @@ interface AppState {
   setLastSimulation: (s: SimulateResponse | null) => void;
   resetDemo: () => Promise<void>;
   resetNonce: number;
+  simConfig: SimConfig;
+  setSimConfig: (patch: Partial<SimConfig>) => void;
+  simBusy: boolean;
+  runSimulation: () => Promise<SimulateResponse | null>;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -63,7 +93,7 @@ function readParams(): { profile: ProfileId; tab: TabId; theme: Theme } {
   const sp = new URLSearchParams(window.location.search);
   const p = sp.get("profile");
   const t = sp.get("tab");
-  const th = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  const th = document.documentElement.dataset.theme === "light" ? "light" : "dark";
   return {
     profile: PROFILE_IDS.includes(p as ProfileId) ? (p as ProfileId) : "openrouter-multi-provider",
     tab: TAB_IDS.includes(t as TabId) ? (t as TabId) : "matrix",
@@ -91,6 +121,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [selectedTraceId, setSelectedTraceId] = useState<string | null>(null);
   const [lastSimulation, setLastSimulation] = useState<SimulateResponse | null>(null);
   const [resetNonce, setResetNonce] = useState(0);
+  const [simConfig, setSimConfigState] = useState<SimConfig>(() =>
+    defaultSimConfig(PROFILES.find((p) => p.id === initial.current.profile) ?? PROFILES[0]),
+  );
+  const [simBusy, setSimBusy] = useState(false);
+  const simBusyRef = useRef(false);
+  const toast = useToast();
   const loadSeq = useRef(0);
 
   useEffect(() => onModeChange(setMode), []);
@@ -185,6 +221,39 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const profileMeta = useMemo(() => profiles.find((p) => p.id === profile) ?? PROFILES[0], [profiles, profile]);
 
+  useEffect(() => {
+    setSimConfigState(defaultSimConfig(profileMeta));
+  }, [profileMeta]);
+
+  const setSimConfig = useCallback((patch: Partial<SimConfig>) => setSimConfigState((c) => ({ ...c, ...patch })), []);
+
+  const runSimulation = useCallback(async (): Promise<SimulateResponse | null> => {
+    if (simBusyRef.current) return null;
+    simBusyRef.current = true;
+    setSimBusy(true);
+    const cfg = simConfig;
+    try {
+      const res = await api.simulate({
+        profile,
+        scenario: cfg.scenario,
+        target_provider: cfg.target,
+        enforce_cost_guard: cfg.guard,
+        max_cost_per_1m_usd: cfg.ceiling,
+        retry_cap: cfg.retryCap,
+      });
+      setLastSimulation(res);
+      await load(profile);
+      toast.push(`${SCENARIO_LABELS[cfg.scenario]} injected on ${cfg.target}: ${res.trace.trace_id}`, "pass");
+      return res;
+    } catch {
+      toast.push("Simulation failed: the simulator did not respond. Retry, or reload to fall back to the in-browser engine.", "warn");
+      return null;
+    } finally {
+      simBusyRef.current = false;
+      setSimBusy(false);
+    }
+  }, [simConfig, profile, load, toast]);
+
   const value: AppState = {
     mode,
     profiles,
@@ -207,6 +276,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setLastSimulation,
     resetDemo,
     resetNonce,
+    simConfig,
+    setSimConfig,
+    simBusy,
+    runSimulation,
   };
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

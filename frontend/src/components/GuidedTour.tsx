@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { ArrowRight, Pause, Play, Timer, X } from "lucide-react";
+import { ArrowRight, Pause, Play, X } from "lucide-react";
 import { useApp, type TabId } from "../state/AppState";
 import { Button, cx } from "./ui";
 
@@ -48,9 +48,17 @@ export const TOUR_STEPS: Step[] = [
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-export function GuidedTour() {
+export function GuidedTour({
+  open,
+  onOpenChange,
+  returnFocus,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  returnFocus?: RefObject<HTMLElement | null>;
+}) {
   const { setTab } = useApp();
-  const [open, setOpen] = useState(false);
+  const setOpen = onOpenChange;
   const [step, setStep] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -82,25 +90,17 @@ export function GuidedTour() {
         if (!o) setPlaying(false);
       }}
     >
-      <Dialog.Trigger
-        data-testid="tour-open"
-        aria-label="90s Guided Tour"
-        className="gp-press inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-m border border-control bg-card px-3 text-sm font-semibold text-ink hover:bg-inset"
-      >
-        <Timer size={16} aria-hidden="true" />
-        <span className="sm:hidden">Tour</span>
-        <span className="hidden sm:inline">90s Guided Tour</span>
-      </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Backdrop className="gp-dialog-backdrop gp-fade fixed inset-0 z-50" />
         <Dialog.Popup
           data-testid="tour-dialog"
-          className="gp-pop surface-matte fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-l text-ink outline-none"
+          finalFocus={returnFocus}
+          className="gp-pop fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-l border border-line-strong bg-card text-ink shadow-popover outline-none focus-visible:outline-2 focus-visible:outline-ring"
         >
           <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="min-w-0">
-              <p className="gp-label">Timed click flow · docs/WALKTHROUGH_90S.md</p>
-              <Dialog.Title className="text-lg font-semibold">90-Second Guided Tour</Dialog.Title>
+              <p className="font-code text-[0.6875rem] text-ink-3">docs/WALKTHROUGH_90S.md</p>
+              <Dialog.Title className="font-head text-lg font-semibold">90s Guided Tour</Dialog.Title>
               <Dialog.Description className="text-sm text-ink-2">
                 Four timed beats. Jump to any step in one click.
               </Dialog.Description>
@@ -129,17 +129,17 @@ export function GuidedTour() {
               </Button>
               <div className="min-w-0 flex-1">
                 <div
-                  className="relative h-2 overflow-hidden rounded-full bg-inset"
+                  className="relative h-1.5 overflow-hidden rounded-[1px] bg-inset"
                   role="progressbar"
                   aria-label="Tour progress"
                   aria-valuemin={0}
                   aria-valuemax={90}
                   aria-valuenow={elapsed}
                 >
-                  <div className="h-full rounded-full bg-action" style={{ width: `${(elapsed / 90) * 100}%` }} />
+                  <div className="h-full bg-action" style={{ width: `${(elapsed / 90) * 100}%` }} />
                 </div>
               </div>
-              <span className="w-20 text-right text-sm font-semibold tabular-nums text-ink-2">
+              <span className="gp-readout w-24 text-right text-sm text-ink-2">
                 {fmt(elapsed)} / 1:30
               </span>
             </div>
@@ -161,7 +161,7 @@ export function GuidedTour() {
                     )}
                   >
                     <span className="text-xs font-semibold tabular-nums">
-                      {s.start}–{s.end}s
+                      {s.start}s to {s.end}s
                     </span>
                     <span className="text-sm font-semibold leading-snug text-ink">Step {i + 1}</span>
                   </button>
@@ -169,9 +169,9 @@ export function GuidedTour() {
               ))}
             </ol>
 
-            <article className="mt-4 rounded-m border border-line bg-inset p-4" aria-live="polite">
+            <article className="mt-4 rounded-l border border-line bg-inset p-4" aria-live="polite">
               <p className="gp-label tabular-nums">
-                Step {step + 1} · {current.start}–{current.end}s
+                Step {step + 1} · {current.start}s to {current.end}s
               </p>
               <h3 className="mt-1 text-base font-semibold text-ink">{current.title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{current.body}</p>

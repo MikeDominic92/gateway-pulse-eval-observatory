@@ -4,8 +4,10 @@ import { useApp } from "../state/AppState";
 import { api } from "../lib/api";
 import { useToast } from "../components/Toast";
 import { Button, Card, CardHeader, CodeBlock, CopyButton, EmptyState, Pill, UiSelect, UiSwitch, cx } from "../components/ui";
+import { ReproKit } from "../components/ReproKit";
 import { fmtTime, shortHash } from "../lib/format";
-import type { Outage, ReproResponse } from "../lib/types";
+import type { IsolationVerdict, Outage, ReproResponse } from "../lib/types";
+import type { ReproContext } from "../lib/repro";
 
 // Obviously fake demo credentials used only to prove live redaction. Never real secrets.
 const TEST_SECRET_HEADERS: Record<string, string> = {
@@ -26,7 +28,7 @@ function validateApprover(name: string): string | null {
 }
 
 function ReproExporter() {
-  const { data, profile, selectedTraceId } = useApp();
+  const { data, profile, profileMeta, selectedTraceId, simConfig, lastSimulation, chain } = useApp();
   const toast = useToast();
   const traces = useMemo(() => data?.traces.traces ?? [], [data]);
   const options = useMemo(() => {
@@ -37,6 +39,7 @@ function ReproExporter() {
   const [inject, setInject] = useState(true);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ReproResponse | null>(null);
+  const [verdict, setVerdict] = useState<IsolationVerdict | null>(null);
 
   useEffect(() => {
     if (selectedTraceId) setTraceId(selectedTraceId);
@@ -47,16 +50,64 @@ function ReproExporter() {
     setResult((r) => (r && r.trace_id === traceId ? r : null));
   }, [options, traceId]);
 
+  // Isolation verdict for the selected trace feeds the status update and trace export.
+  useEffect(() => {
+    let alive = true;
+    setVerdict(null);
+    if (!traceId) return;
+    api
+      .isolate(traceId)
+      .then((v) => {
+        if (alive) setVerdict(v);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [traceId]);
+
+  const kitCtx = useMemo<ReproContext | null>(() => {
+    const trace = traces.find((t) => t.trace_id === traceId);
+    if (!trace || !data) return null;
+    const sim = lastSimulation && lastSimulation.trace.trace_id === trace.trace_id ? lastSimulation : null;
+    return {
+      profile: profileMeta,
+      trace,
+      guard: sim?.guard_config ?? {
+        enforce_cost_guard: simConfig.guard,
+        max_cost_per_1m_usd: simConfig.ceiling,
+        retry_cap: simConfig.retryCap,
+      },
+      verdict: sim?.isolation_verdict ?? verdict,
+      failover: sim?.failover_event ?? data.matrix.failover_events.find((f) => f.trace_id === trace.trace_id) ?? null,
+      costAlert: sim?.cost_guard_alert ?? null,
+      outage: trace.fault_code ? data.outages.outages.find((o) => o.affected_provider === trace.provider_id) ?? null : null,
+      chainHead: chain?.head_hash ?? null,
+    };
+  }, [traces, traceId, data, lastSimulation, profileMeta, simConfig, verdict, chain]);
+
   return (
     <Card aria-labelledby="repro-title" data-testid="repro-exporter">
       <CardHeader
         id="repro-title"
         eyebrow="POST /api/repro/export"
         title="Scrubbed Repro Exporter"
-        description="curl -v plus a 20-line zero-dependency Python A/B probe, with live secret-header redaction."
+        description="One-click developer repros for a trace, plus a scrubbed curl -v and 20-line Python A/B probe."
       />
-      <div className="grid gap-3 p-4 sm:p-5 md:grid-cols-2">
+      <div className="grid gap-3 p-4 md:grid-cols-2">
         <UiSelect label="Trace to reproduce" testId="repro-trace" value={traceId} onChange={setTraceId} options={options} />
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="gp-label">Guard settings from Fault Simulator</span>
+          <p className="gp-readout flex min-h-11 items-center rounded-m border border-line bg-inset px-3 text-[0.8125rem] text-ink-2 lg:min-h-10">
+            cap {kitCtx?.guard.retry_cap ?? simConfig.retryCap} · ${(kitCtx?.guard.max_cost_per_1m_usd ?? simConfig.ceiling).toFixed(2)}/1M ·{" "}
+            {(kitCtx?.guard.enforce_cost_guard ?? simConfig.guard) ? "enforced" : "alert only"}
+          </p>
+        </div>
+        <ReproKit testIdPrefix="desk-kit" ctx={kitCtx} className="md:col-span-2" />
+        <div className="border-t border-line pt-3 md:col-span-2">
+          <p className="text-sm font-semibold text-ink">Scrubbed A/B probe</p>
+          <p className="text-xs text-ink-3">Replays the trace with dummy secrets injected to prove header redaction.</p>
+        </div>
         <UiSwitch
           checked={inject}
           onChange={setInject}
@@ -65,7 +116,7 @@ function ReproExporter() {
           description="Dummy Bearer / API key / cookie to prove redaction"
         />
         {inject ? (
-          <div className="rounded-m border border-dashed border-line bg-inset px-3 py-2 md:col-span-2">
+          <div className="rounded-m border border-line bg-inset px-3 py-2 md:col-span-2">
             <p className="gp-label">Raw headers before scrubbing (dummy values)</p>
             <ul className="mt-1 space-y-0.5 font-code text-xs text-ink-2">
               {Object.entries(TEST_SECRET_HEADERS).map(([k, v]) => (
@@ -97,7 +148,7 @@ function ReproExporter() {
         </Button>
       </div>
       {result ? (
-        <div className="space-y-4 border-t border-line p-4 sm:p-5" data-testid="repro-result">
+        <div className="space-y-4 border-t border-line p-4" data-testid="repro-result">
           <div className="flex flex-wrap gap-2">
             <Pill tone={result.secret_leak_check === "PASS" ? "pass" : "block"} dot data-testid="leak-check">
               Secret Header Leak Check: {result.secret_leak_check} ({result.secret_leak_check === "PASS" ? "0 leaks" : "leak detected"})
@@ -159,7 +210,7 @@ function OutageDesk() {
         description="Draft enterprise status brief with workaround; nothing leaves this machine without a signed receipt."
       />
       <div
-        className="mx-4 mt-4 flex items-start gap-3 rounded-m border border-line bg-warn-bg px-4 py-3 sm:mx-5"
+        className="mx-4 mt-4 flex items-start gap-3 rounded-m border border-transparent bg-warn-bg px-3 py-2.5"
         data-testid="guardrail-banner"
         role="note"
       >
@@ -169,7 +220,7 @@ function OutageDesk() {
           delivery stays a human action outside GatewayPulse.
         </p>
       </div>
-      <div className="grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+      <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
         <ul className="space-y-2" aria-label="Outage scenarios">
           {outages.map((o) => (
             <li key={o.id}>
@@ -225,7 +276,7 @@ function OutageDesk() {
                 <BadgeCheck size={16} aria-hidden="true" /> Signed by {outage.approved_by}
               </p>
               <p className="mt-1 break-all font-code text-xs tabular-nums text-pass">receipt {outage.receipt_hash}</p>
-              <p className="font-code text-xs tabular-nums text-pass">at {outage.approved_at ? fmtTime(outage.approved_at) : "—"}</p>
+              <p className="font-code text-xs tabular-nums text-pass">at {outage.approved_at ? fmtTime(outage.approved_at) : "n/a"}</p>
             </div>
           ) : (
             <form
@@ -333,7 +384,7 @@ function ReceiptLedger() {
           .slice()
           .reverse()
           .map((r) => (
-            <li key={r.receipt_id} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.3fr)] sm:items-center sm:gap-3 sm:px-5">
+            <li key={r.receipt_id} className="grid gap-1 px-4 py-2.5 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.3fr)] sm:items-center sm:gap-3">
               <span className="font-code text-sm font-semibold tabular-nums text-ink">#{r.seq}</span>
               <span className="min-w-0">
                 <span className="flex flex-wrap items-center gap-2">
@@ -355,7 +406,7 @@ function ReceiptLedger() {
           ))}
       </ol>
       {chain ? (
-        <p className="border-t border-line px-4 py-2.5 font-code text-xs tabular-nums text-ink-3 sm:px-5">
+        <p className="border-t border-line px-4 py-2.5 font-code text-xs tabular-nums text-ink-3">
           genesis {shortHash(chain.genesis_hash, 8)} · head <span className="break-all text-ink-2">{chain.head_hash}</span>
         </p>
       ) : null}

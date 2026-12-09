@@ -129,7 +129,7 @@ function outagesFor(profile: ProfileId): Outage[] {
   if (profile === "openrouter-multi-provider") {
     return [
       base(`inc-${abbr}-1`, {
-        title: "Provider Beta HTTP 429 Burst — Immediate Alpha Failover Workaround",
+        title: "Provider Beta HTTP 429 Burst: Immediate Alpha Failover Workaround",
         customer_impact: "Elevated 429 rejections on streaming chat completions; automatic failover protects p95 availability.",
         draft_brief:
           "We are observing elevated HTTP 429 rate-limit responses from one upstream provider on streaming chat completions. Automatic circuit-breaker failover is active and requests are being served by a healthy primary lane. No action is required for most integrations; clients pinning provider-beta should temporarily allow fallback routing.",
@@ -140,7 +140,7 @@ function outagesFor(profile: ProfileId): Outage[] {
         ],
       }),
       base(`inc-${abbr}-2`, {
-        title: "Mid-Stream SSE EOF on Provider Beta — Reconnect Guidance",
+        title: "Mid-Stream SSE EOF on Provider Beta: Reconnect Guidance",
         severity: "sev3",
         customer_impact: "A small share of streams terminate before [DONE]; partial completions may require client retry.",
         draft_brief:
@@ -155,7 +155,7 @@ function outagesFor(profile: ProfileId): Outage[] {
   if (profile === "deepgram-realtime-voice") {
     return [
       base(`inc-${abbr}-1`, {
-        title: "Edge Node TTFT Spike on Provider Beta — Route to Alpha Edge",
+        title: "Edge Node TTFT Spike on Provider Beta: Route to Alpha Edge",
         customer_impact: "Real-time transcription first-word latency above 300ms SLA in one edge region.",
         draft_brief:
           "Real-time streaming sessions in one edge region are seeing first-token latency above SLA. Sessions are being shifted to a healthy edge. Existing sessions complete normally; new sessions route automatically.",
@@ -166,7 +166,7 @@ function outagesFor(profile: ProfileId): Outage[] {
         ],
       }),
       base(`inc-${abbr}-2`, {
-        title: "Streaming Keepalive Drop Behind Proxy — Idle Timeout Guidance",
+        title: "Streaming Keepalive Drop Behind Proxy: Idle Timeout Guidance",
         severity: "sev3",
         customer_impact: "Long silent audio gaps can close streams after 15s behind customer proxies.",
         draft_brief:
@@ -180,7 +180,7 @@ function outagesFor(profile: ProfileId): Outage[] {
   }
   return [
     base(`inc-${abbr}-1`, {
-      title: "Runaway Retry Loop Tripled Token Spend — Cost Guard Reroute",
+      title: "Runaway Retry Loop Tripled Token Spend: Cost Guard Reroute",
       severity: "sev2",
       workaround_provider: "provider-gamma",
       customer_impact: "Agent-assist suggestions delayed; token spend on provider-beta tripled before guard engaged.",
@@ -193,7 +193,7 @@ function outagesFor(profile: ProfileId): Outage[] {
       ],
     }),
     base(`inc-${abbr}-2`, {
-      title: "Silent Latency Drift on Provider Beta — Eval Gate Holding Release",
+      title: "Silent Latency Drift on Provider Beta: Eval Gate Holding Release",
       severity: "sev3",
       customer_impact: "Agent-assist p95 latency drifted +160% without errors; release gated pending recalibration.",
       draft_brief:
@@ -437,9 +437,9 @@ function isolateTrace(t: Trace): IsolationVerdict {
     case "GATEWAY_RETRY_COST_RUNAWAY":
       return out(
         "gateway",
-        `Gateway retried a tool call ${t.retry_count}x (cap 2), re-sending 1,240 prompt tokens each attempt and tripling spend on ${t.provider_id}.`,
-        ev(clientOk, `Retry policy exceeded cap: ${t.retry_count} attempts vs retry_cap=2; cost guard engaged.`, `Upstream ${t.provider_id} responded within SLA on each attempt.`, "gateway"),
-        "Enforce retry_cap=2 with idempotency keys; reroute overflow to provider-gamma low-cost lane.",
+        `Gateway retry loop re-sent 1,240 prompt tokens on each tool call attempt (${t.retry_count} retries recorded, cap ${t.headers_summary["x-retry-cap"] ?? "2"}), tripling spend on ${t.provider_id}.`,
+        ev(clientOk, `Retry policy breached: ${t.retry_count} recorded retries vs retry_cap=${t.headers_summary["x-retry-cap"] ?? "2"}; cost guard engaged.`, `Upstream ${t.provider_id} responded within SLA on each attempt.`, "gateway"),
+        `Enforce retry_cap=${t.headers_summary["x-retry-cap"] ?? "2"} with idempotency keys; reroute overflow to provider-gamma low-cost lane.`,
       );
     case "UPSTREAM_TTFT_EDGE_SPIKE":
       return out(
@@ -695,6 +695,7 @@ function simulate(req: SimulateRequest): SimulateResponse {
   const abbr = PROFILE_ABBR[p];
   const code = SCENARIO_FAULT[req.scenario](p);
   const spec = FAULT_SPECS[code];
+  const retryCap = Math.max(1, Math.min(4, Math.round(req.retry_cap ?? 2)));
   st.simCounter += 1;
   const n = st.simCounter;
   const rng = mulberry32(SEED + n * 131 + p.length);
@@ -727,11 +728,20 @@ function simulate(req: SimulateRequest): SimulateResponse {
       prompt_tokens: prompt,
       completion_tokens: completion,
       cost_usd: round(((prompt + completion) / 1e6) * ps.cost * spec.costMult * guardMult, 5),
-      retry_count: req.scenario === "runaway_retry_cost_guard" && !req.enforce_cost_guard ? 9 : spec.retry,
+      retry_count:
+        req.scenario === "runaway_retry_cost_guard" && !req.enforce_cost_guard
+          ? 9
+          : req.enforce_cost_guard
+            ? Math.min(spec.retry, retryCap)
+            : spec.retry,
       failover_triggered: fallback !== null,
       fault_layer: spec.layer,
       fault_code: code,
-      headers_summary: headersFor(code, String(n), abbr, pid, spec.http),
+      headers_summary: {
+        ...headersFor(code, String(n), abbr, pid, spec.http),
+        "x-retry-cap": String(retryCap),
+        "x-cost-ceiling-usd-per-1m": req.max_cost_per_1m_usd.toFixed(2),
+      },
       client_payload_valid: spec.clientOk,
       schema_adherence: spec.schemaOk,
       created_at: iso(now + offset),
@@ -799,6 +809,7 @@ function simulate(req: SimulateRequest): SimulateResponse {
     cost_guard_alert: alert,
     isolation_verdict: isolateTrace(trace),
     sse_frames: trace.sse_frames,
+    guard_config: { enforce_cost_guard: req.enforce_cost_guard, max_cost_per_1m_usd: ceiling, retry_cap: retryCap },
   });
 }
 
