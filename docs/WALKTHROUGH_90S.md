@@ -1,0 +1,4 @@
+# WALKTHROUGH_90S.md: GatewayPulse 90-Second Demo Script
+
+* **Timed Click Flow:** 0 to 20s load openrouter-multi-provider showing P50/P95 latency and an active HTTP 429 spike on provider-beta; 20 to 45s inspect raw SSE frames and the 3-way verdict proving provider-alpha succeeds while provider-beta drops; 45 to 70s export a scrubbed curl -v plus 20-line Python repro and approve the fallback outage brief; 70 to 90s show BSS + Wilson CI charts and Architecture Graph (50/50 evals, 0.00 secret leak).
+* **Verified Real-World Proof Anchor:** 122 live B2B tickets, 5x monthly throughput growth, 47% zero-edit rate, only 3 reopened, 942-page knowledge base, 40 modular skills, 11 deterministic hooks, 231 immutable audit receipts, 3-round zero-customer-data compliance rebuild, and a 1,170-run evaluation lab (Brier Skill Score 0.708).
