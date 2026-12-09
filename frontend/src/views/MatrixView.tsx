@@ -41,7 +41,7 @@ function ProviderMatrix({ rows }: { rows: ProviderRow[] }) {
       <CardHeader
         id="matrix-title"
         title="Health & Latency Matrix"
-        description="Circuit state, TTFT, P50/P95/P99 latency, 429 rate and token economics per upstream."
+        description="Is each provider up, how fast it answers, how often it is overloaded, and what it costs. Technical: circuit state, TTFT, P50/P95/P99, HTTP 429 rate."
         actions={
           <span className="flex items-center gap-3 text-xs text-ink-2">
             <span className="flex items-center gap-1.5">
@@ -79,16 +79,16 @@ function ProviderMatrix({ rows }: { rows: ProviderRow[] }) {
               </div>
               <div className="space-y-1.5">
                 <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs">
-                  <span className="text-ink-3">P50 / P95 / P99</span>
+                  <span className="text-ink-3">Typical / Slow / Worst speed</span>
                   <LatencyTriplet row={r} />
                 </p>
                 <PercentileBar row={r} max={max} />
               </div>
             </div>
             <dl className="grid grid-cols-2 content-start gap-x-3 gap-y-1 text-xs md:gap-y-1.5">
-              <dt className="text-ink-3">TTFT</dt>
+              <dt className="text-ink-3" title="Time to first token (TTFT)">First word</dt>
               <dd className="text-right tabular-nums text-ink">{fmtMs(r.ttft_ms)}</dd>
-              <dt className="text-ink-3">HTTP 429 rate</dt>
+              <dt className="text-ink-3" title="HTTP 429 rate">Overload errors</dt>
               <dd className={cx("text-right tabular-nums", r.rate_429 >= 0.15 ? "font-semibold text-block" : "text-ink")}>{fmtPct(r.rate_429)}</dd>
               <dt className="text-ink-3">Token burn</dt>
               <dd className="text-right tabular-nums text-ink">{fmtUsd(r.token_burn_usd)}</dd>
@@ -104,7 +104,7 @@ function ProviderMatrix({ rows }: { rows: ProviderRow[] }) {
         <table className="w-full min-w-[56rem] border-collapse text-sm" aria-label="Provider health and latency matrix">
           <thead>
             <tr className="border-b border-line text-left">
-              {["Provider", "Status", "Circuit", "TTFT", "Latency P50 / P95 / P99", "429 rate", "Token burn", "Cost / 1M", "Requests"].map((h) => (
+              {["Provider", "Status", "Auto-backup", "First word", "Typical / Slow / Worst", "Overload errors", "Token burn", "Cost / 1M", "Requests"].map((h) => (
                 <th key={h} scope="col" className="gp-label whitespace-nowrap px-4 py-2 font-medium">
                   {h}
                 </th>
@@ -270,7 +270,6 @@ function FaultSimulator({ providers }: { providers: ProviderRow[] }) {
     <Card aria-labelledby="sim-title" data-testid="fault-simulator">
       <CardHeader
         id="sim-title"
-        eyebrow="POST /api/gateway/simulate"
         title="Fault Simulator"
         description="Inject a fault with your guard settings; matrix, failover log and cost alerts update live."
       />
@@ -478,17 +477,18 @@ export function MatrixView() {
         className="grid grid-cols-2 gap-px overflow-hidden rounded-l border border-line bg-line shadow-raised sm:grid-cols-4 xl:grid-cols-7"
         data-testid="kpi-strip"
       >
-        <TickerCell label="Global P50" value={fmtMs(summary.global_p50_ms)} testId="kpi-p50" />
-        <TickerCell label="Global P95" value={fmtMs(summary.global_p95_ms)} testId="kpi-p95" />
-        <TickerCell label="Global P99" value={fmtMs(summary.global_p99_ms)} testId="kpi-p99" />
+        <TickerCell label="Typical speed" value={fmtMs(summary.global_p50_ms)} hint="P50" testId="kpi-p50" />
+        <TickerCell label="Slow speed" value={fmtMs(summary.global_p95_ms)} hint="P95" testId="kpi-p95" />
+        <TickerCell label="Worst speed" value={fmtMs(summary.global_p99_ms)} hint="P99" testId="kpi-p99" />
         <TickerCell
-          label="HTTP 429 Rate"
+          label="Overload errors"
+          hint="HTTP 429"
           value={fmtPct(summary.http_429_rate)}
           tone={summary.http_429_rate >= 0.1 ? "warn" : undefined}
           testId="kpi-429"
         />
         <TickerCell
-          label="Failover Policy"
+          label="Backup switches OK"
           value={fmtPct(summary.failover_success_rate, 0)}
           tone={summary.failover_success_rate >= 1 ? "pass" : "block"}
           hint={`${failover_events.length} events compliant`}
@@ -496,7 +496,7 @@ export function MatrixView() {
         />
         <TickerCell label="24h Token Burn" value={fmtUsd(summary.projected_token_burn_usd)} hint="projected" testId="kpi-burn" />
         <TickerCell
-          label="Active Breakers"
+          label="Auto-backups active"
           value={fmtNum(summary.active_circuit_breakers)}
           tone={summary.active_circuit_breakers > 0 ? "warn" : "pass"}
           hint={`cost guard ${summary.cost_guard_status.replace(/_/g, " ")}`}

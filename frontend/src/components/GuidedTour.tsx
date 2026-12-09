@@ -16,23 +16,23 @@ export const TOUR_STEPS: Step[] = [
   {
     start: 0,
     end: 20,
-    title: "Provider Matrix & HTTP 429 Burst",
+    title: "Provider Health & Overload Burst",
     body: "Load the OpenRouter Router profile: global P50/P95/P99, an active HTTP 429 spike on provider-beta, the open circuit breaker, and 100% policy-compliant failover to provider-alpha.",
-    jumps: [{ tab: "matrix", label: "Open Provider Matrix" }],
+    jumps: [{ tab: "matrix", label: "Open Provider Health" }],
   },
   {
     start: 20,
     end: 45,
     title: "SSE Frame Stream & 3-Way Fault Isolator",
     body: "Inspect raw SSE frames with inter-token deltas and anomaly markers, then run the 3-way isolator: Client CLEARED, Gateway CLEARED, Upstream provider-beta FAULT while provider-alpha succeeds.",
-    jumps: [{ tab: "traces", label: "Open SSE & Isolator" }],
+    jumps: [{ tab: "traces", label: "Open Outage & Stream Check" }],
   },
   {
     start: 45,
     end: 70,
     title: "Scrubbed Repro & Outage Approval Gate",
     body: "Export a scrubbed curl -v plus 20-line zero-dependency Python A/B probe (0 secret leaks), then human-sign the fallback outage brief. Zero autonomous external send; every decision lands in the SHA-256 receipt chain.",
-    jumps: [{ tab: "repro", label: "Open Repro & Outage Desk" }],
+    jumps: [{ tab: "repro", label: "Open Fix & Status Desk" }],
   },
   {
     start: 70,
@@ -40,8 +40,8 @@ export const TOUR_STEPS: Step[] = [
     title: "BSS / Wilson CI Calibration & Architecture Proof Graph",
     body: "Show the Brier Skill Score with Wilson 95% CI reliability chart, the release gate, and the 9-node architecture graph: 50/50 golden evals, 100% failover policy, 0.00% secret leaks.",
     jumps: [
-      { tab: "calibration", label: "Open Calibration Lab" },
-      { tab: "architecture", label: "Open Architecture Graph" },
+      { tab: "calibration", label: "Open Accuracy & Cost" },
+      { tab: "architecture", label: "Open How It Works" },
     ],
   },
 ];

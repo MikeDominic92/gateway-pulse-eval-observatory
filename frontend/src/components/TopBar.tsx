@@ -27,11 +27,11 @@ export function Emblem({ size = 28 }: { size?: number }) {
 }
 
 export const VIEW_TABS: Array<{ id: TabId; label: string; short: string }> = [
-  { id: "matrix", label: "Provider Matrix", short: "Matrix" },
-  { id: "traces", label: "SSE & Fault Isolator", short: "SSE" },
-  { id: "calibration", label: "Eval & Calibration", short: "Evals" },
-  { id: "repro", label: "Repro & Outage Desk", short: "Repro" },
-  { id: "architecture", label: "Architecture", short: "Arch" },
+  { id: "matrix", label: "Provider Health", short: "Health" },
+  { id: "traces", label: "Outage & Stream Check", short: "Outage" },
+  { id: "calibration", label: "Accuracy & Cost", short: "Scores" },
+  { id: "repro", label: "Fix & Status Desk", short: "Fixes" },
+  { id: "architecture", label: "How It Works", short: "How" },
 ];
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);

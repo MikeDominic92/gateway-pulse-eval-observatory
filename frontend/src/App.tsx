@@ -9,6 +9,7 @@ import { CalibrationView } from "./views/CalibrationView";
 import { ReproView } from "./views/ReproView";
 import { ArchitectureView } from "./views/ArchitectureView";
 import { fmtUsd } from "./lib/format";
+import { GlanceStrip } from "./components/GlanceStrip";
 
 function ProfileContext() {
   const { profileMeta, data, profile } = useApp();
@@ -26,7 +27,7 @@ function ProfileContext() {
       </div>
       <dl className="flex shrink-0 flex-wrap gap-x-5 gap-y-1 text-xs">
         <div className="flex items-baseline gap-1.5">
-          <dt className="text-ink-3">SLA TTFT</dt>
+          <dt className="text-ink-3" title="Time to first word (TTFT) target">First word target</dt>
           <dd className="gp-readout text-ink">{profileMeta.sla_ttft_ms} ms</dd>
         </div>
         <div className="flex items-baseline gap-1.5">
@@ -34,7 +35,7 @@ function ProfileContext() {
           <dd className="gp-readout text-ink">{fmtUsd(profileMeta.budget_ceiling_usd_per_1m)}/1M</dd>
         </div>
         <div className="flex items-baseline gap-1.5">
-          <dt className="text-ink-3">Upstreams</dt>
+          <dt className="text-ink-3">Providers</dt>
           <dd className="gp-readout text-ink">{profileMeta.providers.length}</dd>
         </div>
       </dl>
@@ -76,6 +77,7 @@ function Shell() {
       <TopBar />
       <main id="workspace" className="mx-auto w-full max-w-[1440px] px-3 pb-12 pt-4 sm:px-6 sm:pt-5">
         <ProfileContext />
+        <GlanceStrip />
         <Tabs.Panel value="matrix" className="mt-4" data-testid="panel-matrix">
           <MatrixView />
         </Tabs.Panel>

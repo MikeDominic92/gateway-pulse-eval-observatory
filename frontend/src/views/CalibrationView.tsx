@@ -69,7 +69,7 @@ function BinInspector({ bin }: { bin: ReliabilityBin | undefined }) {
 function LoadingCard() {
   return (
     <Card className="p-5" aria-busy="true">
-      <p className="font-head text-sm font-semibold text-ink">Eval & Calibration</p>
+      <p className="font-head text-sm font-semibold text-ink">Accuracy &amp; Cost</p>
       <p className="mt-1 text-sm text-ink-2">Loading calibration episodes…</p>
       <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
