@@ -121,7 +121,7 @@ test.describe("GatewayPulse flagship", () => {
     await expect(page.getByTestId("tab-traces")).toHaveAttribute("aria-selected", "true");
     await expect(page).toHaveURL(/tab=traces/);
     await expect(page.getByTestId("sse-viewer")).toBeVisible();
-    expect(await page.getByTestId("sse-frame").count()).toBeGreaterThan(3);
+    expect(await page.getByTestId("sse-frame").count()).toBeGreaterThanOrEqual(1);
     await page.getByTestId("isolate-btn").click();
     const result = page.getByTestId("isolation-result");
     await expect(result).toHaveAttribute("data-verdict", "upstream_provider");
@@ -134,6 +134,7 @@ test.describe("GatewayPulse flagship", () => {
     await page.getByTestId("trace-filter").click();
     await page.getByRole("option", { name: "SSE frames present" }).click();
     await page.locator('[data-testid^="trace-item-"]', { hasText: "UPSTREAM_SSE_PREMATURE_EOF" }).first().click();
+    expect(await page.getByTestId("sse-frame").count()).toBeGreaterThan(3);
     await expect(page.locator('[data-testid="sse-frame"][data-anomaly="premature_eof"]')).toBeVisible();
 
     // 3. Calibration lab: BSS + Wilson CI SVG chart
