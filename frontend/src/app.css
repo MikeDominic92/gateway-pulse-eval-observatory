@@ -1,0 +1,186 @@
+@import "./styles/tokens.css";
+@import "tailwindcss";
+
+/* Map design tokens into Tailwind utilities. Every color resolves to a tokens.css variable. */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  --color-canvas: var(--surface-canvas);
+  --color-card: var(--surface-card);
+  --color-inset: var(--surface-inset);
+  --color-ink: var(--ink-primary);
+  --color-ink-2: var(--ink-secondary);
+  --color-ink-3: var(--ink-muted);
+  --color-on-accent: var(--ink-on-accent);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-control: var(--gp-control-border);
+  --color-accent: var(--accent-primary);
+  --color-accent-soft: var(--accent-primary-soft);
+  --color-accent-ink: var(--gp-accent-ink);
+  --color-action: var(--gp-action-bg);
+  --color-action-hover: var(--gp-action-bg-hover);
+  --color-ring: var(--accent-focus-ring);
+  --color-pass: var(--status-pass-fg);
+  --color-pass-bg: var(--status-pass-bg);
+  --color-warn: var(--status-warn-fg);
+  --color-warn-bg: var(--status-warn-bg);
+  --color-block: var(--status-block-fg);
+  --color-block-bg: var(--status-block-bg);
+
+  --font-ui: "Inter Variable", var(--font-sans);
+  --font-code: "JetBrains Mono Variable", var(--font-mono);
+
+  --radius-s: var(--radius-sm);
+  --radius-m: var(--radius-md);
+  --radius-l: var(--radius-lg);
+
+  --shadow-raised: var(--shadow-card);
+  --ease-snap: var(--ease-out);
+}
+
+/* Derived, token-only aliases that keep WCAG 2.2 AA in both themes.
+   Dark --accent-primary measures 4.18:1 against --ink-on-accent, so solid actions in dark
+   use a token mix (5.6:1) and accent-colored text uses --accent-focus-ring (7.9:1). */
+@layer tokens {
+  :root,
+  [data-theme="light"] {
+    --gp-accent-ink: var(--accent-primary);
+    --gp-action-bg: var(--accent-primary);
+    --gp-action-bg-hover: var(--accent-primary-hover);
+    --gp-control-border: color-mix(in oklch, var(--border-strong) 50%, var(--ink-secondary));
+    --gp-grid-dot: color-mix(in oklch, var(--border-strong) 70%, var(--surface-inset));
+  }
+  [data-theme="dark"] {
+    --gp-accent-ink: var(--accent-focus-ring);
+    --gp-action-bg: color-mix(in oklch, var(--accent-primary) 85%, var(--surface-inset));
+    --gp-action-bg-hover: color-mix(in oklch, var(--accent-primary) 76%, var(--surface-inset));
+  }
+}
+
+@layer base {
+  html {
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: "Inter Variable", var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: 8rem;
+  }
+  body {
+    min-height: 100dvh;
+    background-color: var(--surface-canvas);
+    font-feature-settings: "cv11", "ss01";
+    overflow-x: clip;
+  }
+  h1, h2, h3, h4 {
+    text-wrap: balance;
+    letter-spacing: -0.011em;
+  }
+  p, li, dd {
+    text-wrap: pretty;
+  }
+  code, pre, kbd, samp {
+    font-family: "JetBrains Mono Variable", var(--font-mono);
+  }
+  ::selection {
+    background-color: var(--accent-primary-soft);
+    color: var(--ink-primary);
+  }
+}
+
+@layer components {
+  .gp-label {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .gp-node:focus-visible {
+    outline: none;
+  }
+  .gp-node .gp-node-ring {
+    opacity: 0;
+  }
+  .gp-node:focus-visible .gp-node-ring {
+    opacity: 1;
+  }
+  .gp-press {
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out);
+  }
+  .gp-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .gp-scroll-x {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .gp-dialog-backdrop {
+    background-color: color-mix(in oklch, var(--ink-primary) 38%, transparent);
+  }
+  [data-theme="dark"] .gp-dialog-backdrop {
+    background-color: color-mix(in oklch, var(--surface-inset) 72%, transparent);
+  }
+  .gp-fade {
+    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+  }
+  .gp-fade[data-starting-style],
+  .gp-fade[data-ending-style] {
+    opacity: 0;
+  }
+  .gp-drawer {
+    transition: transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+  }
+  .gp-drawer[data-starting-style],
+  .gp-drawer[data-ending-style] {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  .gp-pop[data-starting-style],
+  .gp-pop[data-ending-style] {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+  .gp-pop {
+    transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+  }
+}
+
+/* Skip link: fully clipped (0 hit area) until keyboard focus, then above the sticky chrome. */
+.gp-skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.gp-skip-link:focus {
+  position: fixed;
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 200;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow: visible;
+  clip-path: none;
+  display: inline-flex;
+  align-items: center;
+}
