@@ -70,6 +70,9 @@
   body {
     min-height: 100dvh;
     background-color: var(--surface-canvas);
+    /* One restrained marine cyan luminance wash at the top edge, behind the frosted chrome only. */
+    background-image: radial-gradient(ellipse 80% 220px at 50% -40px, var(--ambient-wash), transparent 72%);
+    background-repeat: no-repeat;
     font-feature-settings: "ss01";
     overflow-x: clip;
   }
@@ -125,15 +128,42 @@
   .gp-node:focus-visible .gp-node-ring {
     opacity: 1;
   }
+  /* Interruptible press physics: a clean 1px sink, never a scale squeeze, shadow list length constant. */
   .gp-press {
     transition:
       transform var(--dur-fast) var(--ease-out),
       background-color var(--dur-fast) var(--ease-out),
       border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
       color var(--dur-fast) var(--ease-out);
   }
   .gp-press:active:not(:disabled) {
-    transform: scale(0.97);
+    transform: translateY(1px);
+    transition-duration: 90ms;
+  }
+  /* Primary filled action: top inner rim plus a 5% brighter top tone over the action color. */
+  .gp-action {
+    background-image: var(--action-sheen);
+    box-shadow: var(--action-rim), 0 1px 2px -1px var(--shadow-tint-sm);
+  }
+  .gp-action:disabled {
+    background-image: none;
+    box-shadow: inset 0 1px 0 transparent, 0 1px 2px -1px transparent;
+  }
+  /* Concentric segmented track: 6px outer radius = 4px inner pill + 2px track padding. */
+  .gp-seg-track {
+    border-radius: var(--radius-lg);
+    padding: 2px;
+    gap: 2px;
+    background-color: var(--surface-inset);
+    box-shadow: 0 0 0 1px var(--border-control);
+  }
+  .gp-seg-item {
+    border-radius: var(--radius-md);
+    box-shadow: 0 0 0 1px transparent, inset 0 1px 0 transparent;
+  }
+  .gp-seg-item[data-checked] {
+    box-shadow: 0 0 0 1px var(--ring-subtle), inset 0 1px 0 var(--specular-top);
   }
   .gp-scroll-x {
     overflow-x: auto;

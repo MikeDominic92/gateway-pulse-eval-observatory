@@ -76,7 +76,7 @@ function LabRow({
       data-testid={testId}
       onClick={onClick}
       disabled={disabled}
-      className="gp-press grid min-h-11 w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-m px-2.5 py-2 text-left hover:bg-inset disabled:cursor-wait"
+      className="gp-press grid min-h-11 w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[2px] px-3 py-2 text-left hover:bg-inset disabled:cursor-wait"
     >
       <span className="text-accent-ink">{icon}</span>
       <span className="min-w-0">
@@ -116,13 +116,13 @@ function LabMenu() {
           <Popover.Positioner sideOffset={6} align="end" collisionPadding={12} className="z-50">
             <Popover.Popup
               data-testid="lab-popover"
-              className="gp-pop w-[min(22rem,calc(100vw-1.5rem))] origin-[var(--transform-origin)] rounded-l border border-line-strong bg-card text-ink shadow-popover outline-none focus-visible:outline-2 focus-visible:outline-ring"
+              className="gp-pop w-[min(22rem,calc(100vw-1.5rem))] origin-[var(--transform-origin)] surface-glass rounded-l border text-ink outline-none focus-visible:outline-2 focus-visible:outline-ring"
             >
               <div className="border-b border-line px-3.5 py-2.5">
                 <Popover.Title className="font-head text-sm font-semibold">Lab &amp; Evals</Popover.Title>
                 <Popover.Description className="text-xs text-ink-3">Eval gate, walkthrough and workspace controls.</Popover.Description>
               </div>
-              <div className="grid gap-0.5 p-1.5">
+              <div className="grid gap-0.5 p-1">
                 <LabRow
                   testId="eval-drawer-open"
                   icon={<ClipboardCheck size={16} aria-hidden="true" />}

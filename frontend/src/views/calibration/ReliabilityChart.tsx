@@ -30,7 +30,7 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
   const fontSize = width < 360 ? 10.5 : 11.5;
   const binW = pw / Math.max(1, bins.length);
   /** HIT x HIT box per bin. Where two bins would overlap, the shared edge sits at their midpoint so neither covers the other. */
-  const hitBox = (i: number) => {
+  const splitBox = (i: number, grow: boolean) => {
     const cx = x(bins[i].mean_predicted);
     const cy = y(bins[i].observed_frequency);
     const box = { x0: cx - HIT / 2, x1: cx + HIT / 2, y0: cy - HIT / 2, y1: cy + HIT / 2 };
@@ -47,6 +47,7 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
       } else if (dy > 0) box.y1 = Math.min(box.y1, cy + dy / 2);
       else box.y0 = Math.max(box.y0, cy + dy / 2);
     });
+    if (!grow) return box;
     // Keep a full HIT target: grow away from the split edge so neighbors abut instead of overlapping.
     if (box.x1 - box.x0 < HIT) {
       if (box.x0 > cx - HIT / 2) box.x1 = box.x0 + HIT;
@@ -58,6 +59,20 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
     }
     return box;
   };
+  type Box = ReturnType<typeof splitBox>;
+  const inside = (b: Box, px: number, py: number) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1;
+  // Grown boxes can cover a crowded neighbor's center; those pairs fall back to the abutting split boxes.
+  const boxes: Box[] = bins.map((_, i) => splitBox(i, true));
+  boxes.forEach((bi, i) => {
+    boxes.forEach((bj, j) => {
+      if (i === j) return;
+      if (inside(bj, (bi.x0 + bi.x1) / 2, (bi.y0 + bi.y1) / 2)) {
+        boxes[i] = splitBox(i, false);
+        boxes[j] = splitBox(j, false);
+      }
+    });
+  });
+  const hitBox = (i: number) => boxes[i];
 
   return (
     <div ref={ref} className="w-full">

@@ -90,7 +90,6 @@ function ReproExporter() {
     <Card aria-labelledby="repro-title" data-testid="repro-exporter">
       <CardHeader
         id="repro-title"
-        eyebrow="POST /api/repro/export"
         title="Scrubbed Repro Exporter"
         description="One-click developer repros for a trace, plus a scrubbed curl -v and 20-line Python A/B probe."
       />
@@ -347,7 +346,6 @@ function ReceiptLedger() {
     <Card aria-labelledby="ledger-title" data-testid="receipt-ledger">
       <CardHeader
         id="ledger-title"
-        eyebrow="GET /api/receipts/verify"
         title="Tamper-Evident SHA-256 Receipt Chain"
         actions={
           <>

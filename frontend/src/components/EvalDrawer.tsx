@@ -31,7 +31,7 @@ export function EvalDrawer({
         <Dialog.Popup
           data-testid="eval-drawer"
           finalFocus={returnFocus}
-          className="gp-drawer fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-line-strong bg-card text-ink shadow-popover outline-none focus-visible:outline-2 focus-visible:outline-ring"
+          className="gp-drawer fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col surface-glass border-l text-ink outline-none focus-visible:outline-2 focus-visible:outline-ring"
         >
           <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="min-w-0">

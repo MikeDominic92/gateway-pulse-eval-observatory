@@ -95,7 +95,7 @@ export function GuidedTour({
         <Dialog.Popup
           data-testid="tour-dialog"
           finalFocus={returnFocus}
-          className="gp-pop fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-l border border-line-strong bg-card text-ink shadow-popover outline-none focus-visible:outline-2 focus-visible:outline-ring"
+          className="gp-pop fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden surface-glass rounded-l border text-ink outline-none focus-visible:outline-2 focus-visible:outline-ring"
         >
           <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
             <div className="min-w-0">

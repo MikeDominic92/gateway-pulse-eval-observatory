@@ -223,7 +223,6 @@ function Isolator({ trace, preset }: { trace: Trace; preset: IsolationVerdict | 
     <Card aria-labelledby="iso-title" data-testid="isolator">
       <CardHeader
         id="iso-title"
-        eyebrow="POST /api/traces/isolate"
         title="3-Way Fault Isolator"
         description="Client vs Gateway vs Upstream Provider with evidence trail and confidence."
         actions={

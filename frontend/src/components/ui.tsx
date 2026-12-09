@@ -14,7 +14,7 @@ type Variant = "primary" | "secondary" | "ghost" | "soft";
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "bg-action text-on-accent border border-transparent hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-inset disabled:text-ink-3 disabled:border-line",
+    "gp-action bg-action text-on-accent border border-transparent hover:bg-action-hover disabled:cursor-not-allowed disabled:bg-inset disabled:text-ink-3 disabled:border-line",
   secondary:
     "bg-card text-ink border border-control hover:bg-inset disabled:cursor-not-allowed disabled:text-ink-3",
   soft: "bg-accent-soft text-ink border border-transparent hover:border-control",
@@ -33,7 +33,8 @@ export function Button({ variant = "secondary", icon, compact, className, childr
       type={type}
       className={cx(
         "gp-press inline-flex min-h-11 min-w-11 cursor-pointer select-none items-center justify-center gap-2 rounded-m text-sm font-semibold leading-tight",
-        compact ? "px-3" : "px-4",
+        // Leading icon side sits 2px tighter than the text side so icon plus label read optically centered.
+        icon && children ? (compact ? "pl-2.5 pr-3" : "pl-3.5 pr-4") : compact ? "px-3" : "px-4",
         VARIANTS[variant],
         className,
       )}
@@ -208,13 +209,13 @@ export function UiSelect<V extends string>({
         </Select.Trigger>
         <Select.Portal>
           <Select.Positioner className="z-50" sideOffset={4} alignItemWithTrigger={false}>
-            <Select.Popup className="gp-pop min-w-[var(--anchor-width)] max-w-[calc(100vw-1.5rem)] origin-[var(--transform-origin)] rounded-m border border-line-strong bg-card p-1 text-ink shadow-popover outline-none focus-visible:outline-2 focus-visible:outline-ring">
+            <Select.Popup className="gp-pop min-w-[var(--anchor-width)] max-w-[calc(100vw-1.5rem)] origin-[var(--transform-origin)] surface-glass rounded-l border p-1 text-ink outline-none focus-visible:outline-2 focus-visible:outline-ring">
               <Select.List className="max-h-[min(22rem,var(--available-height))] overflow-y-auto">
                 {options.map((o) => (
                   <Select.Item
                     key={o.value}
                     value={o.value}
-                    className="grid min-h-11 cursor-pointer grid-cols-[1rem_1fr] items-center gap-2 rounded-s px-2.5 py-1.5 text-sm text-ink outline-none select-none data-[highlighted]:bg-accent-soft"
+                    className="grid min-h-11 cursor-pointer grid-cols-[1rem_1fr] items-center gap-2 rounded-[2px] px-2.5 py-1.5 text-sm text-ink outline-none select-none data-[highlighted]:bg-accent-soft"
                   >
                     <Select.ItemIndicator className="col-start-1 text-accent-ink">
                       <Check size={14} aria-hidden="true" />
@@ -398,20 +399,19 @@ export function Segmented<V extends string | number>({
         value={value}
         onValueChange={(v) => onChange(v as V)}
         data-testid={testId}
-        className="grid auto-cols-fr grid-flow-col overflow-hidden rounded-m border border-control"
+        className="gp-seg-track grid auto-cols-fr grid-flow-col"
       >
-        {options.map((o, i) => (
+        {options.map((o) => (
           <Radio.Root
             key={String(o.value)}
             value={o.value}
             data-testid={testId ? `${testId}-${o.value}` : undefined}
             className={cx(
-              "gp-press gp-readout relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center bg-card text-sm text-ink-2 hover:bg-inset hover:text-ink data-[checked]:bg-accent-soft data-[checked]:font-semibold data-[checked]:text-ink lg:min-h-10",
-              i > 0 && "border-l border-control",
+              "gp-press gp-seg-item gp-readout relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center bg-transparent text-sm text-ink-2 hover:bg-card hover:text-ink data-[checked]:bg-accent-soft data-[checked]:font-semibold data-[checked]:text-ink lg:min-h-10",
             )}
           >
             {o.label}
-            <Radio.Indicator className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />
+            <Radio.Indicator className="absolute inset-x-3 bottom-1 h-0.5 rounded-[1px] bg-accent" />
           </Radio.Root>
         ))}
       </RadioGroup>

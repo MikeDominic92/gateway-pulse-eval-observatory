@@ -4,7 +4,7 @@
 
 GatewayPulse reads like a production gateway dashboard an on-call engineer keeps open all shift: graphite instrument panels, one marine cyan signal color, hairline rules, sharp corners, and monospace readouts that line up in columns. It is a working tool, not a showcase. **Dark Instrument Mode (`data-theme="dark"`) is the default on first load**; a WCAG 2.2 AA Light Mode is one click away in the top bar and persists via `localStorage` and `?theme=`.
 
-**Explicit bans (`REFLEX = 0`):** no warm cream paper, no Inter, no soft consumer bubbles (`rounded-full` pills, 10px+ card radii), no floating KPI tiles, no glow or neon gradients, no glass behind reading text, no tracked uppercase eyebrows, no decorative round dots, no raw hex colors outside `tokens.json` and `tokens.css`, no punctuation dashes (em dash, en dash, spaced hyphen) in visible copy, and no demo-flavored chrome (target-company pills, seed eyebrows, "Live API" pills, tour buttons in the header).
+**Explicit bans (`REFLEX = 0`):** no warm cream paper, no Inter, no soft consumer bubbles (`rounded-full` pills, 10px+ card radii), no floating KPI tiles, no glow or neon gradients, no glass behind reading text (glass is chrome, reading stays matte), no glass inside glass, no tracked uppercase eyebrows, no decorative round dots, no raw hex colors outside `tokens.json` and `tokens.css`, no punctuation dashes (em dash, en dash, spaced hyphen) in visible copy, and no demo-flavored chrome (target-company pills, seed eyebrows, "Live API" pills, tour buttons in the header).
 
 ## 2. Stack Lock
 
@@ -22,7 +22,9 @@ GatewayPulse reads like a production gateway dashboard an on-call engineer keeps
 | Role | Dark (default) | Light |
 | :--- | :--- | :--- |
 | Canvas | `oklch(0.132 0.010 248)` deep graphite | `oklch(0.980 0.003 235)` cool steel white |
-| Panel | `oklch(0.168 0.011 248)` instrument panel | `oklch(1 0 0)` crisp white |
+| Panel (canvas +3) | `oklch(0.162 0.011 248)` instrument panel | `oklch(1 0 0)` crisp white |
+| Popover (canvas +6) | `oklch(0.192 0.012 248)` | `oklch(1 0 0)` |
+| Raised (canvas +9) | `oklch(0.222 0.012 248)` | `oklch(1 0 0)` |
 | Well (charts, traces, code) | `oklch(0.110 0.010 248)` | `oklch(0.962 0.004 235)` |
 | Hairline border | `oklch(0.275 0.012 248)` | `oklch(0.870 0.008 235)` |
 | Control border (>= 3:1) | `oklch(0.500 0.014 248)` | `oklch(0.600 0.012 240)` |
@@ -32,7 +34,16 @@ GatewayPulse reads like a production gateway dashboard an on-call engineer keeps
 
 Status colors (pass, warn, block) each ship a foreground and a tinted background that clear 4.5:1 together in both themes. Corners are sharp telemetry corners: `--radius-sm: 3px`, `--radius-md: 4px`, `--radius-lg: 6px`. Status markers are 6px squares with a text label beside them; color is never the only signal.
 
-**Materials:** panels are matte and opaque with a 1px hairline and (dark only) a 1px top rim. The sticky chrome is the only translucent surface (8px blur, opaque under `prefers-reduced-transparency`). Popovers and drawers use `--shadow-pop`.
+**Materials (Round 3 optical physics):**
+
+* **Glass is chrome, reading stays matte.** Optical glass is allowed only on the sticky top bar (`.surface-chrome`) and floating layers: the `Lab & Evals` popover, select popups, the Eval Suite drawer and the Guided Tour dialog (`.surface-glass`). Never behind panels, tables, traces, code wells, forms or logs, and never nested.
+* **Glass stack:** tint `--glass-chrome` / `--glass-pop` at `0.78` to `0.80` alpha in Dark and `0.86` in Light (text over scrolled content stays above 4.5:1), `backdrop-filter: blur(16px) saturate(175%)` with the `-webkit-` prefix, a Fresnel rim (`inset 0 1px 0 var(--glass-rim-hi)` plus `inset 0 -1px 0 var(--glass-rim-lo)`), a directional sheen (`linear-gradient(180deg, oklch(1 0 0 / 0.06) 0%, transparent 55%)` Dark, `0.24` Light) and a hue tinted cyan graphite shadow, never pure black in Light.
+* **Ambient wash:** one marine cyan radial sheen at the top edge of the canvas (`radial-gradient(ellipse 80% 220px at 50% -40px, var(--ambient-wash), transparent 72%)`, 6% Dark, 5% Light) so the frosted bar refracts soft depth.
+* **Fallback:** under `prefers-reduced-transparency: reduce` and `prefers-contrast: more` every glass surface switches to opaque `--surface-chrome-solid` with `backdrop-filter: none`.
+* **Elevation:** Dark panels step an OKLCH ladder (`+3 / +6 / +9` lightness over canvas) with `0 0 0 1px oklch(1 0 0 / 0.08), inset 0 1px 0 oklch(1 0 0 / 0.08)`. Light panels use a translucent ring, two hue tinted ambient shadows and a top specular highlight (`--elev-card`). No heavy opaque card borders.
+* **Concentric radii:** `outer = inner + padding`. Segmented controls (Max Retry Cap) use a 6px track with 2px padding and 4px inner pills; popovers use a 6px shell with 4px padding and 2px rows.
+* **Press physics:** primary actions carry `inset 0 1px 0 oklch(1 0 0 / 0.24)` and a 5% brighter top tone; `:active` sinks `translateY(1px)` in `90ms cubic-bezier(0.23, 1, 0.32, 1)` with a constant shadow list, never `scale()`. Hover only under `(hover: hover) and (pointer: fine)` (Tailwind 4 default). Leading icon buttons pad the icon side 2px tighter than the text side.
+* **Motion:** transitions are `140ms` to `200ms` on `transform, opacity, box-shadow, background-color, border-color, color` only, never `transition: all`; everything collapses under `prefers-reduced-motion: reduce`.
 
 ## 4. Layout Contract
 
