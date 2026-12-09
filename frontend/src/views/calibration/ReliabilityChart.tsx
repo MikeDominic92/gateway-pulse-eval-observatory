@@ -47,6 +47,15 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
       } else if (dy > 0) box.y1 = Math.min(box.y1, cy + dy / 2);
       else box.y0 = Math.max(box.y0, cy + dy / 2);
     });
+    // Keep every target inside the SVG viewport (svg clips overflow), so its visible center is its own.
+    if (box.y0 < 0) {
+      box.y1 -= box.y0;
+      box.y0 = 0;
+    }
+    if (box.x0 < 0) {
+      box.x1 -= box.x0;
+      box.x0 = 0;
+    }
     if (!grow) return box;
     // Keep a full HIT target: grow away from the split edge so neighbors abut instead of overlapping.
     if (box.x1 - box.x0 < HIT) {
@@ -56,6 +65,10 @@ export function ReliabilityChart({ bins, selected, onSelect, profileLabel }: Pro
     if (box.y1 - box.y0 < HIT) {
       if (box.y0 > cy - HIT / 2) box.y1 = box.y0 + HIT;
       else box.y0 = box.y1 - HIT;
+    }
+    if (box.y0 < 0) {
+      box.y1 -= box.y0;
+      box.y0 = 0;
     }
     return box;
   };

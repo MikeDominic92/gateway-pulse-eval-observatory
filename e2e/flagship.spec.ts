@@ -579,6 +579,8 @@ for (const theme of THEMES) {
         expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(theme);
         await expect(page.getByTestId(`panel-${tab}`)).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
+        // Measured charts re-render on the next animation frame; audit the settled layout.
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
 
         const layout = await layoutAudit(page, mobile);
         expect(layout.scrollWidth, `${tab}: zero horizontal overflow`).toBeLessThanOrEqual(layout.innerWidth);
