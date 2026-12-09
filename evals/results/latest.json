@@ -3,7 +3,7 @@
   "total_cases": 50,
   "passed_cases": 50,
   "overall_pass": true,
-  "generated_at": "2026-12-09T19:41:32Z",
+  "generated_at": "2026-12-09T19:42:14Z",
   "seed": 20261207,
   "metrics": {
     "fault_attribution_accuracy": 1.0,
