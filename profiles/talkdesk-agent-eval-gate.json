@@ -1,0 +1,194 @@
+{
+  "id": "talkdesk-agent-eval-gate",
+  "code": "td",
+  "name": "Talkdesk Agent Eval Release Gate",
+  "short_label": "Contact Center Eval Gate",
+  "domain_archetype": "Applied AI Contact Center",
+  "target_company": "Talkdesk (#16)",
+  "summary": "Runaway retry cost guard, silent provider latency drift detection, and calibrated eval release blocking.",
+  "primary_workflow": "Runaway retry loop tripling token spend, silent provider latency drift, calibrated eval release blocker.",
+  "default_fault_scenario": "runaway_retry_cost_guard",
+  "budget_ceiling_usd_per_1m": 7.5,
+  "sla_ttft_ms": 900,
+  "endpoint": "/v1/agent/respond",
+  "model_alias": "agent-assist-v3",
+  "slos": {
+    "ttft_ms": 900,
+    "p95_ms": 2500,
+    "gateway_overhead_ms": 50,
+    "availability": 0.999,
+    "max_429_rate": 0.05
+  },
+  "provider_configs": [
+    {
+      "provider_id": "provider-alpha",
+      "display_name": "Provider Alpha (Primary)",
+      "role": "primary",
+      "region": "us-east-edge-1",
+      "base_url": "https://provider-alpha.upstream.example/v1",
+      "model_alias": "agent-assist-v3",
+      "cost_per_1m_usd": 5.4,
+      "baseline_p50_ms": 260,
+      "baseline_ttft_ms": 210
+    },
+    {
+      "provider_id": "provider-beta",
+      "display_name": "Provider Beta (Fallback)",
+      "role": "fallback",
+      "region": "us-central-edge-1",
+      "base_url": "https://provider-beta.upstream.example/v1",
+      "model_alias": "agent-assist-v3",
+      "cost_per_1m_usd": 6.9,
+      "baseline_p50_ms": 300,
+      "baseline_ttft_ms": 260
+    },
+    {
+      "provider_id": "provider-gamma",
+      "display_name": "Provider Gamma (Low-Cost)",
+      "role": "low_cost",
+      "region": "ca-central-edge-1",
+      "base_url": "https://provider-gamma.upstream.example/v1",
+      "model_alias": "agent-assist-lite",
+      "cost_per_1m_usd": 2.4,
+      "baseline_p50_ms": 360,
+      "baseline_ttft_ms": 300
+    }
+  ],
+  "routing_policies": [
+    {
+      "id": "pol-td-1",
+      "name": "Retry Loop Spend Guard",
+      "retry_cap": 2,
+      "breaker_threshold_429": 0.15,
+      "active": true
+    },
+    {
+      "id": "pol-td-2",
+      "name": "Latency Drift Shadow Failover",
+      "retry_cap": 1,
+      "breaker_threshold_429": 0.2,
+      "active": true
+    },
+    {
+      "id": "pol-td-3",
+      "name": "Eval Release Gate Hold",
+      "retry_cap": 2,
+      "breaker_threshold_429": 0.25,
+      "active": true
+    }
+  ],
+  "seed_fault_mix": [
+    {
+      "fault_code": "GATEWAY_RETRY_STORM_COST_GUARD",
+      "layer": "gateway",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 5
+    },
+    {
+      "fault_code": "UPSTREAM_LATENCY_DRIFT",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 6
+    },
+    {
+      "fault_code": "UPSTREAM_429_RATE_LIMIT",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 429,
+      "count": 4
+    },
+    {
+      "fault_code": "CLIENT_PAYLOAD_422",
+      "layer": "client",
+      "provider": "provider-alpha",
+      "http_status": 422,
+      "count": 3
+    },
+    {
+      "fault_code": "GATEWAY_TIMEOUT_504",
+      "layer": "gateway",
+      "provider": "provider-gamma",
+      "http_status": 504,
+      "count": 2
+    },
+    {
+      "fault_code": "UPSTREAM_SSE_PREMATURE_EOF",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 2
+    }
+  ],
+  "featured_streams": [
+    "healthy",
+    "UPSTREAM_SSE_PREMATURE_EOF"
+  ],
+  "eval_profile": {
+    "episodes": 40,
+    "positives": 22,
+    "target_bss": 0.44,
+    "wrong_predictions": 5,
+    "schema_failures": 3,
+    "latency_center_ms": 320
+  },
+  "release_gate": {
+    "min_bss": 0.5,
+    "min_schema_adherence": 0.95
+  },
+  "fault_presets": [
+    {
+      "scenario": "upstream_429_burst",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "mid_stream_sse_eof",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "client_schema_400",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "gateway_timeout_504",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "runaway_retry_cost_guard",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "ttft_edge_spike",
+      "target_provider": "provider-beta"
+    }
+  ],
+  "outages": [
+    {
+      "id": "inc-td-1",
+      "title": "Runaway Retry Loop Tripling Token Spend — Gamma Reroute Workaround",
+      "severity": "sev2",
+      "affected_provider": "provider-beta",
+      "workaround_provider": "provider-gamma",
+      "customer_impact": "Agent-assist suggestions retried up to 6x per turn, tripling token spend above the $7.50/1M ceiling.",
+      "workaround_steps": [
+        "Enforce retry cap 2 on policy pol-td-1 and throttle provider-beta.",
+        "Reroute summarization turns to provider-gamma under the budget ceiling.",
+        "Hold agent-assist-v3 release until the eval gate returns PASS."
+      ]
+    },
+    {
+      "id": "inc-td-2",
+      "title": "Silent Provider Beta Latency Drift — Alpha Shadow Failover",
+      "severity": "sev3",
+      "affected_provider": "provider-beta",
+      "workaround_provider": "provider-alpha",
+      "customer_impact": "Agent-assist p95 drifted from 1.1s to 3.4s without error codes; supervisors report stale suggestions.",
+      "workaround_steps": [
+        "Shift 50% of agent-assist traffic to provider-alpha via pol-td-2.",
+        "Alert on p95 drift above 2.5s rather than on error rate alone.",
+        "Attach latency percentile export to the provider escalation."
+      ]
+    }
+  ]
+}

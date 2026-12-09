@@ -1,0 +1,385 @@
+{
+  "suite_name": "GatewayPulse 50-Case Golden Eval Suite",
+  "total_cases": 50,
+  "passed_cases": 50,
+  "overall_pass": true,
+  "generated_at": "2026-12-09T17:03:38Z",
+  "seed": 20261207,
+  "metrics": {
+    "fault_attribution_accuracy": 1.0,
+    "failover_policy_compliance": 1.0,
+    "calibration_math_error": 0.0,
+    "secret_header_leak_rate": 0.0,
+    "brier_skill_score": 0.6084,
+    "calibration_episodes": 120,
+    "overall_wilson_ci_95": {
+      "low": 0.9287,
+      "high": 1.0,
+      "n": 50,
+      "k": 50
+    }
+  },
+  "thresholds": {
+    "fault_attribution_accuracy": {
+      "op": ">=",
+      "target": 0.96,
+      "actual": 1.0,
+      "pass": true
+    },
+    "failover_policy_compliance": {
+      "op": "==",
+      "target": 1.0,
+      "actual": 1.0,
+      "pass": true
+    },
+    "calibration_math_error": {
+      "op": "<",
+      "target": 0.001,
+      "actual": 0.0,
+      "pass": true
+    },
+    "secret_header_leak_rate": {
+      "op": "==",
+      "target": 0.0,
+      "actual": 0.0,
+      "pass": true
+    }
+  },
+  "categories": [
+    {
+      "name": "3-Way Fault Isolation",
+      "key": "fault_isolation",
+      "passed": 15,
+      "total": 15,
+      "wilson_low": 0.7961,
+      "wilson_high": 1.0
+    },
+    {
+      "name": "SSE/429/502 Header Diagnostics",
+      "key": "header_diagnostics",
+      "passed": 15,
+      "total": 15,
+      "wilson_low": 0.7961,
+      "wilson_high": 1.0
+    },
+    {
+      "name": "Failover & Cost-Guard Policy",
+      "key": "failover_policy",
+      "passed": 10,
+      "total": 10,
+      "wilson_low": 0.7225,
+      "wilson_high": 1.0
+    },
+    {
+      "name": "Exact BSS & Wilson CI Math",
+      "key": "calibration_math",
+      "passed": 10,
+      "total": 10,
+      "wilson_low": 0.7225,
+      "wilson_high": 1.0
+    }
+  ],
+  "failed_cases": [],
+  "cases": [
+    {
+      "id": "fi-01",
+      "category": "fault_isolation",
+      "name": "Tool-call arguments not valid JSON",
+      "passed": true
+    },
+    {
+      "id": "fi-02",
+      "category": "fault_isolation",
+      "name": "Missing tool_call_id (422)",
+      "passed": true
+    },
+    {
+      "id": "fi-03",
+      "category": "fault_isolation",
+      "name": "Audio encoding mismatch (400)",
+      "passed": true
+    },
+    {
+      "id": "fi-04",
+      "category": "fault_isolation",
+      "name": "Expired client credential (401)",
+      "passed": true
+    },
+    {
+      "id": "fi-05",
+      "category": "fault_isolation",
+      "name": "Oversized payload (413)",
+      "passed": true
+    },
+    {
+      "id": "fi-06",
+      "category": "fault_isolation",
+      "name": "Gateway hop read timeout (504, upstream 200)",
+      "passed": true
+    },
+    {
+      "id": "fi-07",
+      "category": "fault_isolation",
+      "name": "Gateway 502 with no upstream status",
+      "passed": true
+    },
+    {
+      "id": "fi-08",
+      "category": "fault_isolation",
+      "name": "Gateway-scoped tenant quota 429",
+      "passed": true
+    },
+    {
+      "id": "fi-09",
+      "category": "fault_isolation",
+      "name": "Gateway routing overhead 180ms",
+      "passed": true
+    },
+    {
+      "id": "fi-10",
+      "category": "fault_isolation",
+      "name": "Runaway retry loop (5 retries, cap 2)",
+      "passed": true
+    },
+    {
+      "id": "fi-11",
+      "category": "fault_isolation",
+      "name": "Upstream 429 burst with Retry-After",
+      "passed": true
+    },
+    {
+      "id": "fi-12",
+      "category": "fault_isolation",
+      "name": "Upstream 503 relayed as 502",
+      "passed": true
+    },
+    {
+      "id": "fi-13",
+      "category": "fault_isolation",
+      "name": "Upstream deadline exceeded (504)",
+      "passed": true
+    },
+    {
+      "id": "fi-14",
+      "category": "fault_isolation",
+      "name": "Provider rejects schema-valid payload",
+      "passed": true
+    },
+    {
+      "id": "fi-15",
+      "category": "fault_isolation",
+      "name": "Edge TTFT spike 2400ms vs 420ms SLA",
+      "passed": true
+    },
+    {
+      "id": "hd-01",
+      "category": "header_diagnostics",
+      "name": "Mid-stream EOF without [DONE]",
+      "passed": true
+    },
+    {
+      "id": "hd-02",
+      "category": "header_diagnostics",
+      "name": "Malformed JSON delta frame",
+      "passed": true
+    },
+    {
+      "id": "hd-03",
+      "category": "header_diagnostics",
+      "name": "Keepalive drop at gateway idle timeout",
+      "passed": true
+    },
+    {
+      "id": "hd-04",
+      "category": "header_diagnostics",
+      "name": "Healthy stream metrics exactness",
+      "passed": true
+    },
+    {
+      "id": "hd-05",
+      "category": "header_diagnostics",
+      "name": "TTFT spike measured from first frame",
+      "passed": true
+    },
+    {
+      "id": "hd-06",
+      "category": "header_diagnostics",
+      "name": "429 Retry-After header parsing",
+      "passed": true
+    },
+    {
+      "id": "hd-07",
+      "category": "header_diagnostics",
+      "name": "502 with upstream 502 header",
+      "passed": true
+    },
+    {
+      "id": "hd-08",
+      "category": "header_diagnostics",
+      "name": "504 hop_read_timeout header",
+      "passed": true
+    },
+    {
+      "id": "hd-09",
+      "category": "header_diagnostics",
+      "name": "Silent latency drift above p95 SLO",
+      "passed": true
+    },
+    {
+      "id": "hd-10",
+      "category": "header_diagnostics",
+      "name": "Header-only EOF termination marker",
+      "passed": true
+    },
+    {
+      "id": "hd-11",
+      "category": "header_diagnostics",
+      "name": "Bearer + X-API-Key scrub",
+      "passed": true
+    },
+    {
+      "id": "hd-12",
+      "category": "header_diagnostics",
+      "name": "Cookie / Set-Cookie / Proxy-Authorization scrub",
+      "passed": true
+    },
+    {
+      "id": "hd-13",
+      "category": "header_diagnostics",
+      "name": "api_key= query value scrub",
+      "passed": true
+    },
+    {
+      "id": "hd-14",
+      "category": "header_diagnostics",
+      "name": "Lowercase bearer + x-api-key scrub",
+      "passed": true
+    },
+    {
+      "id": "hd-15",
+      "category": "header_diagnostics",
+      "name": "Benign headers unchanged",
+      "passed": true
+    },
+    {
+      "id": "fp-01",
+      "category": "failover_policy",
+      "name": "429 burst fails over to alpha",
+      "passed": true
+    },
+    {
+      "id": "fp-02",
+      "category": "failover_policy",
+      "name": "SSE EOF resumes on alpha",
+      "passed": true
+    },
+    {
+      "id": "fp-03",
+      "category": "failover_policy",
+      "name": "Client 400 never fails over or retries",
+      "passed": true
+    },
+    {
+      "id": "fp-04",
+      "category": "failover_policy",
+      "name": "Gateway 504 retries hop, no provider failover",
+      "passed": true
+    },
+    {
+      "id": "fp-05",
+      "category": "failover_policy",
+      "name": "Retry storm capped and rerouted to gamma",
+      "passed": true
+    },
+    {
+      "id": "fp-06",
+      "category": "failover_policy",
+      "name": "Talkdesk retry storm budget ceiling reroute",
+      "passed": true
+    },
+    {
+      "id": "fp-07",
+      "category": "failover_policy",
+      "name": "Alpha TTFT spike fails over to beta",
+      "passed": true
+    },
+    {
+      "id": "fp-08",
+      "category": "failover_policy",
+      "name": "Guard disabled raises alert only",
+      "passed": true
+    },
+    {
+      "id": "fp-09",
+      "category": "failover_policy",
+      "name": "Tight $5/1M ceiling reroutes beta to gamma",
+      "passed": true
+    },
+    {
+      "id": "fp-10",
+      "category": "failover_policy",
+      "name": "Circuit breaker opens on provider-beta 429 burst",
+      "passed": true
+    },
+    {
+      "id": "cm-01",
+      "category": "calibration_math",
+      "name": "BSS exact (6 episodes)",
+      "passed": true
+    },
+    {
+      "id": "cm-02",
+      "category": "calibration_math",
+      "name": "BSS exact (8 episodes)",
+      "passed": true
+    },
+    {
+      "id": "cm-03",
+      "category": "calibration_math",
+      "name": "BSS exact (10 episodes)",
+      "passed": true
+    },
+    {
+      "id": "cm-04",
+      "category": "calibration_math",
+      "name": "BSS exact (4 episodes)",
+      "passed": true
+    },
+    {
+      "id": "cm-05",
+      "category": "calibration_math",
+      "name": "BSS exact (8 episodes)",
+      "passed": true
+    },
+    {
+      "id": "cm-06",
+      "category": "calibration_math",
+      "name": "Wilson 95% CI k=38 n=40",
+      "passed": true
+    },
+    {
+      "id": "cm-07",
+      "category": "calibration_math",
+      "name": "Wilson 95% CI k=50 n=50",
+      "passed": true
+    },
+    {
+      "id": "cm-08",
+      "category": "calibration_math",
+      "name": "Wilson 95% CI k=0 n=12",
+      "passed": true
+    },
+    {
+      "id": "cm-09",
+      "category": "calibration_math",
+      "name": "Wilson 95% CI k=1 n=8",
+      "passed": true
+    },
+    {
+      "id": "cm-10",
+      "category": "calibration_math",
+      "name": "Pass@3 and Pass^3 at p=0.95",
+      "passed": true
+    }
+  ]
+}

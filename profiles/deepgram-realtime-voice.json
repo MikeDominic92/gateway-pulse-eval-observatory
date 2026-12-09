@@ -1,0 +1,195 @@
+{
+  "id": "deepgram-realtime-voice",
+  "code": "dg",
+  "name": "Deepgram Real-Time Voice API",
+  "short_label": "Real-Time Voice",
+  "domain_archetype": "Real-Time Voice AI API",
+  "target_company": "Deepgram CSE (#7)",
+  "summary": "Edge TTFT spike analysis, streaming keepalive drop diagnosis, and audio payload HTTP 400 isolation.",
+  "primary_workflow": "High TTFT latency spike on edge node, WebSocket/SSE keepalive drop, audio payload HTTP 400 mismatch.",
+  "default_fault_scenario": "ttft_edge_spike",
+  "budget_ceiling_usd_per_1m": 9.0,
+  "sla_ttft_ms": 300,
+  "endpoint": "/v1/listen/stream",
+  "model_alias": "voice-stream-nova",
+  "slos": {
+    "ttft_ms": 300,
+    "p95_ms": 900,
+    "gateway_overhead_ms": 50,
+    "availability": 0.9995,
+    "max_429_rate": 0.03
+  },
+  "provider_configs": [
+    {
+      "provider_id": "provider-alpha",
+      "display_name": "Provider Alpha (Primary)",
+      "role": "primary",
+      "region": "us-east-edge-1",
+      "base_url": "https://provider-alpha.upstream.example/v1",
+      "model_alias": "voice-stream-nova",
+      "cost_per_1m_usd": 4.8,
+      "baseline_p50_ms": 110,
+      "baseline_ttft_ms": 85
+    },
+    {
+      "provider_id": "provider-beta",
+      "display_name": "Provider Beta (Fallback)",
+      "role": "fallback",
+      "region": "ap-south-edge-3",
+      "base_url": "https://provider-beta.upstream.example/v1",
+      "model_alias": "voice-stream-nova",
+      "cost_per_1m_usd": 5.6,
+      "baseline_p50_ms": 140,
+      "baseline_ttft_ms": 120
+    },
+    {
+      "provider_id": "provider-gamma",
+      "display_name": "Provider Gamma (Low-Cost)",
+      "role": "low_cost",
+      "region": "eu-west-edge-2",
+      "base_url": "https://provider-gamma.upstream.example/v1",
+      "model_alias": "voice-stream-base",
+      "cost_per_1m_usd": 1.9,
+      "baseline_p50_ms": 180,
+      "baseline_ttft_ms": 150
+    }
+  ],
+  "routing_policies": [
+    {
+      "id": "pol-dg-1",
+      "name": "Edge TTFT Spike Failover",
+      "retry_cap": 1,
+      "breaker_threshold_429": 0.12,
+      "active": true
+    },
+    {
+      "id": "pol-dg-2",
+      "name": "Keepalive Drop Reconnect Guard",
+      "retry_cap": 2,
+      "breaker_threshold_429": 0.15,
+      "active": true
+    },
+    {
+      "id": "pol-dg-3",
+      "name": "Budget Ceiling Reroute to Gamma",
+      "retry_cap": 2,
+      "breaker_threshold_429": 0.2,
+      "active": true
+    }
+  ],
+  "seed_fault_mix": [
+    {
+      "fault_code": "UPSTREAM_TTFT_SPIKE",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 6
+    },
+    {
+      "fault_code": "UPSTREAM_429_RATE_LIMIT",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 429,
+      "count": 5
+    },
+    {
+      "fault_code": "GATEWAY_KEEPALIVE_DROP",
+      "layer": "gateway",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 4
+    },
+    {
+      "fault_code": "CLIENT_AUDIO_PAYLOAD_400",
+      "layer": "client",
+      "provider": "provider-alpha",
+      "http_status": 400,
+      "count": 5
+    },
+    {
+      "fault_code": "GATEWAY_TIMEOUT_504",
+      "layer": "gateway",
+      "provider": "provider-gamma",
+      "http_status": 504,
+      "count": 2
+    },
+    {
+      "fault_code": "GATEWAY_RETRY_STORM_COST_GUARD",
+      "layer": "gateway",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 3
+    }
+  ],
+  "featured_streams": [
+    "healthy",
+    "UPSTREAM_TTFT_SPIKE",
+    "GATEWAY_KEEPALIVE_DROP"
+  ],
+  "eval_profile": {
+    "episodes": 40,
+    "positives": 24,
+    "target_bss": 0.68,
+    "wrong_predictions": 2,
+    "schema_failures": 1,
+    "latency_center_ms": 140
+  },
+  "release_gate": {
+    "min_bss": 0.5,
+    "min_schema_adherence": 0.95
+  },
+  "fault_presets": [
+    {
+      "scenario": "upstream_429_burst",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "mid_stream_sse_eof",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "client_schema_400",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "gateway_timeout_504",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "runaway_retry_cost_guard",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "ttft_edge_spike",
+      "target_provider": "provider-beta"
+    }
+  ],
+  "outages": [
+    {
+      "id": "inc-dg-1",
+      "title": "Provider Beta Edge TTFT Spike — Alpha Edge Pinning Workaround",
+      "severity": "sev2",
+      "affected_provider": "provider-beta",
+      "workaround_provider": "provider-alpha",
+      "customer_impact": "First-transcript latency above 1.5s on ap-south edge sessions; live captions lag behind speakers.",
+      "workaround_steps": [
+        "Pin real-time sessions to provider-alpha us-east edge via policy pol-dg-1.",
+        "Lower TTFT breaker to 300ms for ap-south tenants until provider-beta recovers.",
+        "Share the scrubbed A/B probe showing alpha TTFT within SLA."
+      ]
+    },
+    {
+      "id": "inc-dg-2",
+      "title": "Streaming Keepalive Drop at Gateway Hop — Reconnect Guard",
+      "severity": "sev3",
+      "affected_provider": "provider-beta",
+      "workaround_provider": "provider-gamma",
+      "customer_impact": "Long idle-silence audio streams close after 15s without keepalive frames, forcing reconnects.",
+      "workaround_steps": [
+        "Raise gateway idle timeout to 45s and emit keepalive comments every 5s.",
+        "Route long-silence sessions to provider-gamma while the hop config rolls out.",
+        "Advise clients to send KeepAlive messages during silence."
+      ]
+    }
+  ]
+}

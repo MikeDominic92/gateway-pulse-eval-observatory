@@ -1,0 +1,29 @@
+{
+  "app": "GatewayPulse",
+  "default_profile": "openrouter-multi-provider",
+  "profile_order": [
+    "openrouter-multi-provider",
+    "deepgram-realtime-voice",
+    "talkdesk-agent-eval-gate"
+  ],
+  "seed": 20261207,
+  "llm_mode": "mock",
+  "providers": [
+    "provider-alpha",
+    "provider-beta",
+    "provider-gamma"
+  ],
+  "supported_scenarios": [
+    "upstream_429_burst",
+    "mid_stream_sse_eof",
+    "client_schema_400",
+    "gateway_timeout_504",
+    "runaway_retry_cost_guard",
+    "ttft_edge_spike"
+  ],
+  "gateway_overhead_slo_ms": 50,
+  "base_time": "2026-12-07T14:00:00Z",
+  "receipt_genesis_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "delivery_mode": "local_signed_receipt_only",
+  "external_send_blocked": true
+}

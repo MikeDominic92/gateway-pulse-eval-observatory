@@ -1,0 +1,202 @@
+{
+  "id": "openrouter-multi-provider",
+  "code": "or",
+  "name": "OpenRouter Multi-Provider Router",
+  "short_label": "OpenRouter Router",
+  "domain_archetype": "LLM Marketplace Router",
+  "target_company": "OpenRouter (#10)",
+  "summary": "Multi-provider 429 burst failover, mid-stream SSE EOF tracing, and strict JSON tool-call isolation.",
+  "primary_workflow": "Upstream 429 burst with circuit-breaker fallback, mid-stream SSE EOF on provider-beta, strict JSON schema tool-call fault.",
+  "default_fault_scenario": "upstream_429_burst",
+  "budget_ceiling_usd_per_1m": 12.5,
+  "sla_ttft_ms": 420,
+  "endpoint": "/v1/chat/completions",
+  "model_alias": "router-fast-v2",
+  "slos": {
+    "ttft_ms": 420,
+    "p95_ms": 1200,
+    "gateway_overhead_ms": 50,
+    "availability": 0.999,
+    "max_429_rate": 0.05
+  },
+  "provider_configs": [
+    {
+      "provider_id": "provider-alpha",
+      "display_name": "Provider Alpha (Primary)",
+      "role": "primary",
+      "region": "us-east-edge-1",
+      "base_url": "https://provider-alpha.upstream.example/v1",
+      "model_alias": "router-fast-v2",
+      "cost_per_1m_usd": 6.2,
+      "baseline_p50_ms": 150,
+      "baseline_ttft_ms": 112
+    },
+    {
+      "provider_id": "provider-beta",
+      "display_name": "Provider Beta (Fallback)",
+      "role": "fallback",
+      "region": "us-west-edge-2",
+      "base_url": "https://provider-beta.upstream.example/v1",
+      "model_alias": "router-fast-v2",
+      "cost_per_1m_usd": 8.4,
+      "baseline_p50_ms": 190,
+      "baseline_ttft_ms": 140
+    },
+    {
+      "provider_id": "provider-gamma",
+      "display_name": "Provider Gamma (Low-Cost)",
+      "role": "low_cost",
+      "region": "eu-central-edge-1",
+      "base_url": "https://provider-gamma.upstream.example/v1",
+      "model_alias": "router-lite-v1",
+      "cost_per_1m_usd": 2.1,
+      "baseline_p50_ms": 240,
+      "baseline_ttft_ms": 180
+    }
+  ],
+  "routing_policies": [
+    {
+      "id": "pol-or-1",
+      "name": "429 Burst Circuit Failover",
+      "retry_cap": 2,
+      "breaker_threshold_429": 0.15,
+      "active": true
+    },
+    {
+      "id": "pol-or-2",
+      "name": "Mid-Stream SSE Resume on Alpha",
+      "retry_cap": 1,
+      "breaker_threshold_429": 0.2,
+      "active": true
+    },
+    {
+      "id": "pol-or-3",
+      "name": "Budget Ceiling Reroute to Gamma",
+      "retry_cap": 2,
+      "breaker_threshold_429": 0.25,
+      "active": true
+    }
+  ],
+  "seed_fault_mix": [
+    {
+      "fault_code": "UPSTREAM_429_RATE_LIMIT",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 429,
+      "count": 13
+    },
+    {
+      "fault_code": "UPSTREAM_429_RATE_LIMIT",
+      "layer": "upstream_provider",
+      "provider": "provider-alpha",
+      "http_status": 429,
+      "count": 1
+    },
+    {
+      "fault_code": "UPSTREAM_SSE_PREMATURE_EOF",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 4
+    },
+    {
+      "fault_code": "UPSTREAM_MALFORMED_JSON_DELTA",
+      "layer": "upstream_provider",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 2
+    },
+    {
+      "fault_code": "CLIENT_SCHEMA_400",
+      "layer": "client",
+      "provider": "provider-alpha",
+      "http_status": 400,
+      "count": 3
+    },
+    {
+      "fault_code": "GATEWAY_TIMEOUT_504",
+      "layer": "gateway",
+      "provider": "provider-gamma",
+      "http_status": 504,
+      "count": 2
+    },
+    {
+      "fault_code": "GATEWAY_RETRY_STORM_COST_GUARD",
+      "layer": "gateway",
+      "provider": "provider-beta",
+      "http_status": 200,
+      "count": 3
+    }
+  ],
+  "featured_streams": [
+    "healthy",
+    "UPSTREAM_SSE_PREMATURE_EOF",
+    "UPSTREAM_MALFORMED_JSON_DELTA"
+  ],
+  "eval_profile": {
+    "episodes": 40,
+    "positives": 25,
+    "target_bss": 0.708,
+    "wrong_predictions": 2,
+    "schema_failures": 1,
+    "latency_center_ms": 190
+  },
+  "release_gate": {
+    "min_bss": 0.5,
+    "min_schema_adherence": 0.95
+  },
+  "fault_presets": [
+    {
+      "scenario": "upstream_429_burst",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "mid_stream_sse_eof",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "client_schema_400",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "gateway_timeout_504",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "runaway_retry_cost_guard",
+      "target_provider": "provider-beta"
+    },
+    {
+      "scenario": "ttft_edge_spike",
+      "target_provider": "provider-beta"
+    }
+  ],
+  "outages": [
+    {
+      "id": "inc-or-1",
+      "title": "Provider Beta HTTP 429 Burst — Immediate Alpha Failover Workaround",
+      "severity": "sev2",
+      "affected_provider": "provider-beta",
+      "workaround_provider": "provider-alpha",
+      "customer_impact": "Elevated 429 rejections on streaming chat completions; automatic failover protects p95 availability.",
+      "workaround_steps": [
+        "Pin router-fast-v2 traffic to provider-alpha via policy pol-or-1.",
+        "Hold provider-beta circuit half-open for 60s and probe 5% canary traffic.",
+        "Honor Retry-After headers client-side with jittered exponential backoff (cap 2 retries)."
+      ]
+    },
+    {
+      "id": "inc-or-2",
+      "title": "Mid-Stream SSE EOF on Provider Beta — Resume on Alpha",
+      "severity": "sev3",
+      "affected_provider": "provider-beta",
+      "workaround_provider": "provider-alpha",
+      "customer_impact": "A minority of long streaming completions terminate without a [DONE] sentinel; clients see truncated answers.",
+      "workaround_steps": [
+        "Enable stream-resume on provider-alpha for completions above 256 tokens.",
+        "Flag responses missing [DONE] as incomplete in client SDK retries.",
+        "Attach scrubbed 20-line A/B probe to the provider-beta escalation ticket."
+      ]
+    }
+  ]
+}
