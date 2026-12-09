@@ -65,15 +65,15 @@ export function CardHeader({
   id?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
-      <div className="min-w-0 flex-1">
+    <div className="flex flex-col gap-2 border-b border-line px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-5">
+      <div className="min-w-0 sm:flex-1">
         {eyebrow ? <p className="gp-label">{eyebrow}</p> : null}
         <h2 id={id} className="text-base font-semibold text-ink sm:text-[1.0625rem]">
           {title}
         </h2>
         {description ? <p className="mt-0.5 text-sm text-ink-2">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2 sm:justify-end">{actions}</div> : null}
     </div>
   );
 }
@@ -128,19 +128,21 @@ export function Kpi({
   hint,
   tone,
   testId,
+  className,
 }: {
   label: ReactNode;
   value: ReactNode;
   hint?: ReactNode;
   tone?: Tone;
   testId?: string;
+  className?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-m border border-line bg-card px-3.5 py-3" data-testid={testId}>
-      <p className="gp-label truncate">{label}</p>
+    <div className={cx("min-w-0 rounded-m border border-line bg-card px-3.5 py-3", className)} data-testid={testId}>
+      <p className="gp-label text-balance break-words">{label}</p>
       <p
         className={cx(
-          "mt-1 text-xl font-semibold tabular-nums tracking-tight sm:text-[1.375rem]",
+          "mt-1 text-lg font-semibold tabular-nums tracking-tight md:text-[1.375rem]",
           tone === "pass" ? "text-pass" : tone === "warn" ? "text-warn" : tone === "block" ? "text-block" : "text-ink",
         )}
       >

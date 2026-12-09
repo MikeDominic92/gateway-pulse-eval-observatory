@@ -170,7 +170,6 @@ export function CalibrationView() {
         <Card aria-labelledby="latency-eval-heading">
           <CardHeader
             id="latency-eval-heading"
-            eyebrow="P50 / P95 / P99 · golden eval categories"
             title="Latency Percentiles & Golden Eval Breakdown"
             description="Per-provider latency whiskers against the profile TTFT SLA, plus 50-case golden eval pass bars."
             actions={

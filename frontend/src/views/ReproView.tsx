@@ -155,7 +155,6 @@ function OutageDesk() {
     <Card aria-labelledby="outage-title" data-testid="outage-desk">
       <CardHeader
         id="outage-title"
-        eyebrow="Mandatory human gate"
         title="Enterprise Outage Approval Desk"
         description="Draft enterprise status brief with workaround; nothing leaves this machine without a signed receipt."
       />

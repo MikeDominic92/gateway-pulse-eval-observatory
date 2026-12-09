@@ -24,9 +24,10 @@ export function EvalDrawer() {
         className="gp-press inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-m border border-control bg-card px-3 text-sm font-semibold text-ink hover:bg-inset"
       >
         <ClipboardCheck size={16} aria-hidden="true" />
+        <span className="sm:hidden">Eval</span>
         <span className="hidden sm:inline">Eval Status</span>
         {evals ? (
-          <span className="hidden rounded-full bg-pass-bg px-2 py-0.5 text-xs font-semibold tabular-nums text-pass lg:inline">
+          <span className="hidden rounded-full bg-pass-bg px-2 py-0.5 text-xs font-semibold tabular-nums text-pass md:inline">
             {evals.passed_cases}/{evals.total_cases}
           </span>
         ) : null}

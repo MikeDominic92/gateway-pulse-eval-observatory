@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { Activity, Gauge, Network, Radio, ShieldCheck } from "lucide-react";
 import { ToastProvider } from "./components/Toast";
-import { TopBar } from "./components/TopBar";
+import { RuntimeBadge, TopBar, useIsSmUp } from "./components/TopBar";
 import { AppStateProvider, TAB_IDS, useApp, type TabId } from "./state/AppState";
 import { MatrixView } from "./views/MatrixView";
 import { TracesView } from "./views/TracesView";
@@ -16,12 +16,13 @@ const TABS: Array<{ id: TabId; label: string; short: string; icon: ReactNode }> 
   { id: "matrix", label: "Provider Matrix", short: "Matrix", icon: <Activity size={16} aria-hidden="true" /> },
   { id: "traces", label: "SSE & Fault Isolator", short: "SSE & Isolator", icon: <Radio size={16} aria-hidden="true" /> },
   { id: "calibration", label: "Eval & Calibration Lab", short: "Calibration", icon: <Gauge size={16} aria-hidden="true" /> },
-  { id: "repro", label: "Repro & Outage Desk", short: "Repro & Outage", icon: <ShieldCheck size={16} aria-hidden="true" /> },
+  { id: "repro", label: "Repro & Outage Desk", short: "Repro & Desk", icon: <ShieldCheck size={16} aria-hidden="true" /> },
   { id: "architecture", label: "Architecture & Proof Graph", short: "Architecture", icon: <Network size={16} aria-hidden="true" /> },
 ];
 
 function ProfileContext() {
   const { profileMeta, data, profile } = useApp();
+  const smUp = useIsSmUp();
   return (
     <div
       className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
@@ -36,6 +37,7 @@ function ProfileContext() {
           {profileMeta.name}
         </h1>
         <p className="mt-0.5 max-w-3xl text-sm text-ink-2">{profileMeta.summary}</p>
+        {smUp ? null : <RuntimeBadge className="mt-2" />}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone="accent">Target · {PROFILE_TARGET_ROLE[profile]}</Pill>
@@ -70,21 +72,21 @@ function Shell() {
           }}
           className="mt-4"
         >
-          <div className="gp-scroll-x -mx-3 px-3 sm:mx-0 sm:px-0">
+          <div className="md:overflow-x-auto">
             <Tabs.List
               aria-label="Workspace views"
-              className="relative inline-flex min-w-full gap-1 rounded-l border border-line bg-inset p-1 sm:min-w-0"
+              className="relative flex w-full flex-wrap gap-1 rounded-l border border-line bg-inset p-1 md:inline-flex md:w-auto md:flex-nowrap"
             >
               {TABS.map((t) => (
                 <Tabs.Tab
                   key={t.id}
                   value={t.id}
                   data-testid={`tab-${t.id}`}
-                  className="gp-press inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-m border border-transparent px-3 text-sm font-semibold text-ink-2 hover:text-ink data-[active]:border-line data-[active]:bg-card data-[active]:text-ink data-[active]:shadow-raised"
+                  className="gp-press inline-flex min-h-[44px] min-w-11 flex-auto cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-m border border-transparent px-2 text-sm md:flex-none md:shrink-0 md:px-3 font-semibold text-ink-2 hover:text-ink data-[active]:border-line data-[active]:bg-card data-[active]:text-ink data-[active]:shadow-raised"
                 >
-                  {t.icon}
-                  <span className="lg:hidden">{t.short}</span>
-                  <span className="hidden lg:inline">{t.label}</span>
+                  <span className="hidden md:contents">{t.icon}</span>
+                  <span className="xl:hidden">{t.short}</span>
+                  <span className="hidden xl:inline">{t.label}</span>
                 </Tabs.Tab>
               ))}
             </Tabs.List>

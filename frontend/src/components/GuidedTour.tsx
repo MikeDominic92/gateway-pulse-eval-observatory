@@ -88,6 +88,7 @@ export function GuidedTour() {
         className="gp-press inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-m border border-control bg-card px-3 text-sm font-semibold text-ink hover:bg-inset"
       >
         <Timer size={16} aria-hidden="true" />
+        <span className="sm:hidden">Tour</span>
         <span className="hidden sm:inline">90s Guided Tour</span>
       </Dialog.Trigger>
       <Dialog.Portal>

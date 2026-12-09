@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Moon, RotateCcw, Sun } from "lucide-react";
 import { useApp } from "../state/AppState";
 import { Button, Pill, UiSelect, cx } from "./ui";
@@ -24,7 +24,22 @@ export function Emblem({ size = 34 }: { size?: number }) {
   );
 }
 
-function RuntimeBadge() {
+const SM_QUERY = "(min-width: 640px)";
+
+/** True at the Tailwind `sm` breakpoint and up; drives where the single runtime badge renders. */
+export function useIsSmUp(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(SM_QUERY);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(SM_QUERY).matches,
+    () => true,
+  );
+}
+
+export function RuntimeBadge({ className }: { className?: string }) {
   const { mode } = useApp();
   const live = mode === "live";
   const probing = mode === "probing";
@@ -35,10 +50,9 @@ function RuntimeBadge() {
       data-testid="runtime-badge"
       data-mode={mode}
       title={live ? "Connected to the live GatewayPulse API" : "No backend detected: deterministic in-browser mock engine"}
-      className="shrink-0"
+      className={cx("shrink-0", className)}
     >
-      <span className="sm:hidden">{live ? "Live" : probing ? "…" : "Preview"}</span>
-      <span className="hidden sm:inline">{live ? "Live API" : probing ? "Connecting…" : "Standalone Preview"}</span>
+      {live ? "Live API" : probing ? "Connecting…" : "Standalone Preview"}
     </Pill>
   );
 }
@@ -65,6 +79,7 @@ function ResetButton() {
         }
       }}
     >
+      <span className="sm:hidden">Reset</span>
       <span className="hidden sm:inline">Reset Demo Data</span>
     </Button>
   );
@@ -90,34 +105,37 @@ function ThemeToggle({ className }: { className?: string }) {
 
 export function TopBar() {
   const { profiles, profile, setProfile } = useApp();
+  const smUp = useIsSmUp();
   return (
-    <header className="surface-chrome sticky top-0 z-40" data-testid="top-bar">
+    <header className="surface-chrome relative z-40 sm:sticky sm:top-0" data-testid="top-bar">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-6">
         <div className="flex min-w-0 flex-1 items-center gap-2.5 xl:flex-none">
           <Emblem />
-          <div className="min-w-0">
-            <p className="truncate text-[1.0625rem] font-semibold leading-tight tracking-tight text-ink">GatewayPulse</p>
-            <p className="hidden truncate text-xs text-ink-3 md:block">LLM Gateway Eval Observatory</p>
+          <div className="min-w-0 shrink-0">
+            <p className="whitespace-nowrap text-[1.0625rem] font-semibold leading-tight tracking-tight text-ink">GatewayPulse</p>
+            <p className="hidden whitespace-nowrap text-xs text-ink-3 md:block">LLM Gateway Eval Observatory</p>
           </div>
-          <RuntimeBadge />
+          {smUp ? <RuntimeBadge /> : null}
         </div>
         <ThemeToggle className="order-2 xl:order-3" />
         <div
-          className="order-3 flex w-full min-w-0 items-center gap-2 xl:order-2 xl:w-auto xl:flex-1 xl:justify-end"
+          className="order-3 flex w-full min-w-0 flex-col gap-2 md:flex-row md:items-center xl:order-2 xl:w-auto xl:flex-1 xl:justify-end"
           data-testid="header-actions"
         >
           <UiSelect<ProfileId>
             label="Scenario profile"
             hideLabel
             testId="profile-switcher"
-            className="min-w-0 flex-1 xl:w-64 xl:flex-none"
+            className="w-full min-w-0 md:w-auto md:flex-1 xl:w-64 xl:flex-none"
             value={profile}
             onChange={setProfile}
             options={profiles.map((p) => ({ value: p.id, label: p.short_label, hint: p.domain_archetype }))}
           />
-          <GuidedTour />
-          <EvalDrawer />
-          <ResetButton />
+          <div className="grid grid-cols-3 gap-2 md:flex md:shrink-0 md:items-center" data-testid="header-utilities">
+            <GuidedTour />
+            <EvalDrawer />
+            <ResetButton />
+          </div>
         </div>
       </div>
     </header>

@@ -47,7 +47,7 @@ function TraceList({ traces, selected, onSelect }: { traces: Trace[]; selected: 
   );
   return (
     <Card aria-labelledby="trace-list-title" className="flex min-w-0 flex-col" data-testid="trace-list">
-      <CardHeader id="trace-list-title" eyebrow="Request traces" title="Trace Selector" />
+      <CardHeader id="trace-list-title" title="Trace Selector" />
       <div className="border-b border-line p-3">
         <UiSelect<Filter> label="Filter traces" hideLabel testId="trace-filter" value={filter} onChange={setFilter} options={FILTERS} />
         <p className="mt-2 text-xs tabular-nums text-ink-3">

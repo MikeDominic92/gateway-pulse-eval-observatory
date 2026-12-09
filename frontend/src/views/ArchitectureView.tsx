@@ -29,7 +29,7 @@ interface NodeDef {
   description: string;
   input: string;
   output: string;
-  module: string;
+  modules: string[];
   endpoint: string;
   tab: TabId;
   roles: ProfileId[];
@@ -47,7 +47,7 @@ const NODES: NodeDef[] = [
     description: "Injects 6 deterministic fault scenarios (429 burst, SSE EOF, 400, 504, retry runaway, TTFT spike) per profile.",
     input: "SimulateRequest {profile, scenario, target_provider}",
     output: "Trace + FailoverEvent + CostGuardAlert",
-    module: "frontend/src/lib/mockApi.ts#simulate",
+    modules: ["backend/app/services/gateway_router.py"],
     endpoint: "POST /api/gateway/simulate",
     tab: "matrix",
     roles: ALL,
@@ -61,7 +61,7 @@ const NODES: NodeDef[] = [
     description: "Enforces retry caps, per-1M spend ceilings and 429 breaker thresholds before any upstream call.",
     input: "RoutingPolicy + live 429 / spend rates",
     output: "circuit_state + reroute decision",
-    module: "frontend/src/lib/mockApi.ts#providerRows",
+    modules: ["backend/app/services/gateway_router.py"],
     endpoint: "GET /api/providers/matrix",
     tab: "matrix",
     roles: ["openrouter-multi-provider", "talkdesk-agent-eval-gate"],
@@ -75,7 +75,7 @@ const NODES: NodeDef[] = [
     description: "Primary upstream lane; absorbs failover traffic when beta's breaker opens.",
     input: "Routed chat / stream request",
     output: "HTTP status + SSE frames",
-    module: "frontend/src/lib/seed.ts#SHAPES",
+    modules: ["scripts/seed_synthetic.py"],
     endpoint: "GET /api/providers/matrix",
     tab: "matrix",
     roles: ["openrouter-multi-provider", "deepgram-realtime-voice"],
@@ -89,7 +89,7 @@ const NODES: NodeDef[] = [
     description: "Fallback lane and active fault target: 429 bursts, mid-stream EOF, edge TTFT spikes.",
     input: "Routed chat / stream request",
     output: "HTTP status + SSE frames",
-    module: "frontend/src/lib/seed.ts#SHAPES",
+    modules: ["scripts/seed_synthetic.py"],
     endpoint: "GET /api/providers/matrix",
     tab: "matrix",
     roles: ALL,
@@ -103,7 +103,7 @@ const NODES: NodeDef[] = [
     description: "Low-cost overflow lane the cost guard reroutes to when spend exceeds the ceiling.",
     input: "Overflow / rerouted request",
     output: "HTTP status + SSE frames",
-    module: "frontend/src/lib/seed.ts#SHAPES",
+    modules: ["scripts/seed_synthetic.py"],
     endpoint: "GET /api/providers/matrix",
     tab: "matrix",
     roles: ["talkdesk-agent-eval-gate", "openrouter-multi-provider"],
@@ -117,7 +117,7 @@ const NODES: NodeDef[] = [
     description: "Captures headers, TTFT, inter-token deltas and SSE anomalies (premature EOF, malformed delta, keepalive drop).",
     input: "Upstream responses + SSE frames",
     output: "Trace {headers_summary, sse_frames[]}",
-    module: "frontend/src/views/TracesView.tsx",
+    modules: ["backend/app/services/sse_debugger.py"],
     endpoint: "GET /api/traces",
     tab: "traces",
     roles: ["openrouter-multi-provider", "deepgram-realtime-voice"],
@@ -131,7 +131,7 @@ const NODES: NodeDef[] = [
     description: "Attributes each fault to Client, Gateway or Upstream Provider with confidence and an evidence trail.",
     input: "trace_id or raw diagnostic payload",
     output: "IsolationVerdict {verdict, confidence, evidence[]}",
-    module: "frontend/src/lib/mockApi.ts#isolateTrace",
+    modules: ["backend/app/services/sse_debugger.py"],
     endpoint: "POST /api/traces/isolate",
     tab: "traces",
     roles: ALL,
@@ -145,7 +145,7 @@ const NODES: NodeDef[] = [
     description: "Computes Brier Skill Score, Wilson 95% CIs, pass@k and the release gate from labeled episodes.",
     input: "40 labeled eval episodes / profile",
     output: "BSS + Wilson CI + PASS / BLOCK gate",
-    module: "frontend/src/lib/stats.ts",
+    modules: ["backend/app/services/eval_calibrator.py"],
     endpoint: "GET /api/calibration",
     tab: "calibration",
     roles: ["talkdesk-agent-eval-gate", "deepgram-realtime-voice"],
@@ -159,7 +159,7 @@ const NODES: NodeDef[] = [
     description: "Scrubbed curl + 20-line Python repro, and a mandatory human approval gate writing SHA-256 receipts.",
     input: "Verdict + outage draft + approver",
     output: "Scrubbed repro + SHA-256 receipt",
-    module: "frontend/src/lib/sha256.ts",
+    modules: ["backend/app/services/repro_generator.py", "backend/app/services/outage_brief.py", "backend/app/services/receipt_ledger.py"],
     endpoint: "POST /api/outage/approve",
     tab: "repro",
     roles: ["talkdesk-agent-eval-gate", "openrouter-multi-provider"],
@@ -431,16 +431,18 @@ function PipelineSvg({
       <rect x="0" y="0" width={vb.w} height={vb.h} fill={`url(#${uid}grid)`} />
 
       {!vertical
-        ? H_COLUMNS.map((c, i) => (
-            <text
-              key={c}
-              x={colX(i)}
-              y={20}
-              style={{ fill: "var(--ink-muted)", fontSize: 10, fontWeight: 600, letterSpacing: "0.12em" }}
-            >
-              {String(i + 1).padStart(2, "0")} · {c}
-            </text>
-          ))
+        ? H_COLUMNS.map((c, i) => {
+            const label = `${String(i + 1).padStart(2, "0")} · ${c}`;
+            return (
+              <g key={c}>
+                {/* Solid inset backing so the dot grid never cuts through the stage label glyphs */}
+                <rect x={colX(i) - 6} y={6} width={label.length * 7.4 + 12} height={20} rx={4} style={{ fill: "var(--surface-inset)" }} />
+                <text x={colX(i)} y={20} style={{ fill: "var(--ink-muted)", fontSize: 10, fontWeight: 600, letterSpacing: "0.12em" }}>
+                  {label}
+                </text>
+              </g>
+            );
+          })
         : null}
 
       <g>
@@ -581,14 +583,68 @@ export function ArchitectureView() {
   };
 
   return (
-    <section
-      data-testid="architecture-card"
-      aria-labelledby="arch-title"
-      className="surface-matte overflow-hidden rounded-l"
-    >
-      {/* Masthead */}
-      <header className="border-b border-line px-4 py-4 sm:px-6">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+    <div className="space-y-3">
+      {/* Live workspace actions stay outside the captured card so the exported brief has zero browser chrome */}
+      <div
+        className="flex flex-col gap-2 rounded-l border border-line bg-card px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+        data-testid="architecture-actions"
+      >
+        <div className="grid gap-2 sm:flex sm:flex-wrap">
+          <Button
+            compact
+            variant="primary"
+            data-testid="download-arch-svg"
+            icon={<Download size={16} aria-hidden="true" />}
+            onClick={() => {
+              const ok = downloadArchitectureSvg(desktopSvg.current, "gatewaypulse-architecture.svg");
+              toast.push(ok ? "Architecture SVG downloaded (colors resolved, zero external assets)" : "SVG export unavailable in this browser", ok ? "pass" : "warn");
+            }}
+          >
+            Download Architecture SVG
+          </Button>
+          <Button
+            compact
+            variant="secondary"
+            data-testid="export-card-png"
+            icon={<ImageDown size={16} aria-hidden="true" />}
+            onClick={async () => {
+              const ok = await exportCardPng(desktopSvg.current, model);
+              toast.push(ok ? "Architecture card PNG exported at 2x" : "PNG export unavailable in this browser", ok ? "pass" : "warn");
+            }}
+          >
+            Export Card PNG
+          </Button>
+          <Button
+            compact
+            variant="secondary"
+            data-testid="copy-proof-summary"
+            icon={<ClipboardCopy size={16} aria-hidden="true" />}
+            onClick={async () => {
+              const ok = await copyProofSummary(model);
+              toast.push(ok ? "Proof summary copied to clipboard" : "Clipboard blocked: summary could not be copied", ok ? "pass" : "warn");
+            }}
+          >
+            Copy Proof Summary
+          </Button>
+        </div>
+        <Button
+          compact
+          variant="ghost"
+          data-testid="inspector-open-view"
+          icon={<ArrowRight size={16} aria-hidden="true" />}
+          onClick={() => setTab(node.tab)}
+        >
+          Open {node.short} view
+        </Button>
+      </div>
+
+      <section
+        data-testid="architecture-card"
+        aria-labelledby="arch-title"
+        className="surface-matte overflow-hidden rounded-l"
+      >
+        {/* Masthead */}
+        <header className="border-b border-line px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
             <Emblem size={40} />
             <div className="min-w-0">
@@ -601,174 +657,131 @@ export function ArchitectureView() {
               <p className="mt-0.5 text-sm text-ink-2">Multi-Provider LLM Telemetry, SSE Failover &amp; Statistical Eval Observatory</p>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2 lg:shrink-0 lg:justify-end">
-            <Button
-              compact
-              variant="primary"
-              data-testid="download-arch-svg"
-              icon={<Download size={16} aria-hidden="true" />}
-              onClick={() => {
-                const ok = downloadArchitectureSvg(desktopSvg.current, "gatewaypulse-architecture.svg");
-                toast.push(ok ? "Architecture SVG downloaded (colors resolved, zero external assets)" : "SVG export unavailable in this browser", ok ? "pass" : "warn");
-              }}
-            >
-              Download Architecture SVG
-            </Button>
-            <Button
-              compact
-              variant="secondary"
-              data-testid="export-card-png"
-              icon={<ImageDown size={16} aria-hidden="true" />}
-              onClick={async () => {
-                const ok = await exportCardPng(desktopSvg.current, model);
-                toast.push(ok ? "Architecture card PNG exported at 2x" : "PNG export unavailable in this browser", ok ? "pass" : "warn");
-              }}
-            >
-              Export Card PNG
-            </Button>
-            <Button
-              compact
-              variant="secondary"
-              data-testid="copy-proof-summary"
-              icon={<ClipboardCopy size={16} aria-hidden="true" />}
-              onClick={async () => {
-                const ok = await copyProofSummary(model);
-                toast.push(ok ? "Proof summary copied to clipboard" : "Clipboard blocked: summary could not be copied", ok ? "pass" : "warn");
-              }}
-            >
-              Copy Proof Summary
-            </Button>
-          </div>
-        </div>
-        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Verified metrics">
-          <li>
-            <Pill tone="accent" data-testid="arch-profile-pill">
-              {profileMeta.short_label} · {PROFILE_TARGET_ROLE[profile]}
-            </Pill>
-          </li>
-          {pills.map((p) => (
-            <li key={p.testId}>
-              <Pill tone={p.tone} data-testid={p.testId}>
-                {p.testId === "pill-sha" ? <ShieldCheck size={13} aria-hidden="true" /> : <BadgeCheck size={13} aria-hidden="true" />}
-                {p.label}
+          <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Verified metrics">
+            <li>
+              <Pill tone="accent" data-testid="arch-profile-pill">
+                {profileMeta.short_label} · {PROFILE_TARGET_ROLE[profile]}
               </Pill>
             </li>
-          ))}
-        </ul>
-      </header>
+            {pills.map((p) => (
+              <li key={p.testId}>
+                <Pill tone={p.tone} data-testid={p.testId}>
+                  {p.testId === "pill-sha" ? <ShieldCheck size={13} aria-hidden="true" /> : <BadgeCheck size={13} aria-hidden="true" />}
+                  {p.label}
+                </Pill>
+              </li>
+            ))}
+          </ul>
+        </header>
 
-      {/* Diagram */}
-      <div className="px-4 pt-4 sm:px-6">
-        <div className="overflow-hidden rounded-m border border-line bg-inset" data-testid="architecture-graph">
-          <PipelineSvg
-            vertical={false}
-            selected={selected}
-            onSelect={setSelected}
-            live={live}
-            svgRef={desktopSvg}
-            className="hidden lg:block"
-            testId="architecture-svg"
-          />
-          <div className="mx-auto max-w-[420px] lg:hidden">
-            <PipelineSvg vertical selected={selected} onSelect={setSelected} live={live} testId="architecture-svg-compact" />
+        {/* Diagram */}
+        <div className="px-4 pt-4 sm:px-6">
+          <div className="overflow-hidden rounded-m border border-line bg-inset" data-testid="architecture-graph">
+            <PipelineSvg
+              vertical={false}
+              selected={selected}
+              onSelect={setSelected}
+              live={live}
+              svgRef={desktopSvg}
+              className="hidden lg:block"
+              testId="architecture-svg"
+            />
+            <div className="mx-auto max-w-[420px] lg:hidden">
+              <PipelineSvg vertical selected={selected} onSelect={setSelected} live={live} testId="architecture-svg-compact" />
+            </div>
           </div>
-        </div>
 
-        {/* Inspector */}
-        <div
-          data-testid="node-inspector"
-          data-node={selected}
-          aria-live="polite"
-          className="mt-3 grid gap-4 rounded-m border border-line bg-card p-3 sm:p-4 lg:grid-cols-[1.25fr_1.35fr_1.1fr_1.2fr] lg:gap-5"
-        >
-          <div className="min-w-0">
-            <p className="gp-label tabular-nums">Node {node.num} · Live inspector</p>
-            <div className="mt-0.5 flex items-start justify-between gap-2">
-              <h3 className="min-w-0 text-base font-semibold leading-snug text-ink" data-testid="inspector-title">
+          {/* Inspector */}
+          <div
+            data-testid="node-inspector"
+            data-node={selected}
+            aria-live="polite"
+            className="mt-3 grid gap-4 rounded-m border border-line bg-card p-3 sm:p-4 lg:grid-cols-[1.25fr_1.35fr_1.1fr_1.2fr] lg:gap-5"
+          >
+            <div className="min-w-0">
+              <p className="gp-label tabular-nums">Node {node.num} · Live inspector</p>
+              <h3 className="mt-0.5 text-base font-semibold leading-snug text-ink" data-testid="inspector-title">
                 {node.name}
               </h3>
-              <Button
-                compact
-                variant="ghost"
-                className="-mr-2 -mt-2 shrink-0"
-                aria-label={`Open ${node.name} in workspace`}
-                data-testid="inspector-open-view"
-                icon={<ArrowRight size={16} aria-hidden="true" />}
-                onClick={() => setTab(node.tab)}
-              />
+              <Pill tone={nl.tone} dot className="mt-1">
+                {nl.status}
+              </Pill>
+              <p className="mt-1.5 line-clamp-2 text-xs text-ink-2">{node.description}</p>
             </div>
-            <Pill tone={nl.tone} dot className="mt-1">
-              {nl.status}
-            </Pill>
-            <p className="mt-1.5 line-clamp-2 text-xs text-ink-2">{node.description}</p>
-          </div>
-          <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2" aria-label="Live telemetry">
-            {nl.telemetry.map((t) => (
-              <Field key={t.label} label={t.label}>
-                {t.value}
-              </Field>
-            ))}
-          </dl>
-          <div className="min-w-0">
-            <p className="gp-label">Contract</p>
-            <p className="mt-1 break-words font-code text-xs text-ink">
-              <span className="text-ink-3">in </span>
-              {node.input}
-            </p>
-            <p className="mt-1 break-words font-code text-xs text-ink">
-              <span className="text-ink-3">out </span>
-              {node.output}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="gp-label">Module · endpoint</p>
-            <p className="mt-1 break-all font-code text-xs text-ink">{node.module}</p>
-            <p className="mt-0.5 font-code text-xs text-ink-2">{node.endpoint}</p>
-            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Target role alignment">
-              {ALL.map((p) => {
-                const aligned = node.roles.includes(p);
-                return (
-                  <li key={p}>
-                    <Pill
-                      tone={p === profile ? "accent" : "neutral"}
-                      data-aligned={aligned}
-                      title={aligned ? "Directly demonstrated by this node" : "Supporting node for this role"}
-                    >
-                      {aligned ? <BadgeCheck size={12} aria-hidden="true" /> : null}
-                      {ROLE_LABEL[p]}
-                    </Pill>
+            <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2" aria-label="Live telemetry">
+              {nl.telemetry.map((t) => (
+                <Field key={t.label} label={t.label}>
+                  {t.value}
+                </Field>
+              ))}
+            </dl>
+            <div className="min-w-0">
+              <p className="gp-label">Contract</p>
+              <p className="mt-1 break-words font-code text-xs text-ink">
+                <span className="text-ink-3">in </span>
+                {node.input}
+              </p>
+              <p className="mt-1 break-words font-code text-xs text-ink">
+                <span className="text-ink-3">out </span>
+                {node.output}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <p className="gp-label">Module · endpoint</p>
+              <ul className="mt-1 space-y-0.5" aria-label="Source modules">
+                {node.modules.map((m) => (
+                  <li key={m} className="break-all font-code text-xs text-ink">
+                    {m}
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+              <p className="mt-0.5 font-code text-xs text-ink-2">{node.endpoint}</p>
+              <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Target role alignment">
+                {ALL.map((p) => {
+                  const aligned = node.roles.includes(p);
+                  return (
+                    <li key={p}>
+                      <Pill
+                        tone={p === profile ? "accent" : "neutral"}
+                        data-aligned={aligned}
+                        title={aligned ? "Directly demonstrated by this node" : "Supporting node for this role"}
+                      >
+                        {aligned ? <BadgeCheck size={12} aria-hidden="true" /> : null}
+                        {ROLE_LABEL[p]}
+                      </Pill>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Proof band */}
-      <div className="mt-4 border-t border-line px-4 pb-4 pt-3 sm:px-6" data-testid="proof-band">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="gp-label">Verified Real-World Engineering Proof</h3>
-          <p className="text-xs text-ink-3">Anonymized production outcomes · zero employer names</p>
+        {/* Proof band */}
+        <div className="mt-4 border-t border-line px-4 pb-4 pt-3 sm:px-6" data-testid="proof-band">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 className="gp-label">Verified Real-World Engineering Proof</h3>
+            <p className="text-xs text-ink-3">Anonymized production outcomes · zero employer names</p>
+          </div>
+          <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0">
+            {PROOF.map((p, i) => (
+              <li
+                key={p.canonical}
+                data-proof={p.canonical}
+                className={cx("min-w-0", i === PROOF.length - 1 && "col-span-2 sm:col-span-1", i > 0 && "lg:border-l lg:border-line lg:pl-5")}
+              >
+                <span className="sr-only">{p.canonical}</span>
+                <span aria-hidden="true" className="block text-2xl font-semibold tabular-nums tracking-tight text-ink">
+                  {p.value}
+                </span>
+                <span aria-hidden="true" className="block text-xs font-medium text-ink-2">
+                  {p.label}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-0">
-          {PROOF.map((p, i) => (
-            <li
-              key={p.canonical}
-              data-proof={p.canonical}
-              className={cx("min-w-0", i === PROOF.length - 1 && "col-span-2 sm:col-span-1", i > 0 && "lg:border-l lg:border-line lg:pl-5")}
-            >
-              <span className="sr-only">{p.canonical}</span>
-              <span aria-hidden="true" className="block text-2xl font-semibold tabular-nums tracking-tight text-ink">
-                {p.value}
-              </span>
-              <span aria-hidden="true" className="block text-xs font-medium text-ink-2">
-                {p.label}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
+      </section>
+    </div>
   );
 }

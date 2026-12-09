@@ -21,6 +21,7 @@
   --color-accent: var(--accent-primary);
   --color-accent-soft: var(--accent-primary-soft);
   --color-accent-ink: var(--gp-accent-ink);
+  --color-p95: var(--gp-p95-fill);
   --color-action: var(--gp-action-bg);
   --color-action-hover: var(--gp-action-bg-hover);
   --color-ring: var(--accent-focus-ring);
@@ -53,11 +54,14 @@
     --gp-action-bg-hover: var(--accent-primary-hover);
     --gp-control-border: color-mix(in oklch, var(--border-strong) 50%, var(--ink-secondary));
     --gp-grid-dot: color-mix(in oklch, var(--border-strong) 70%, var(--surface-inset));
+    /* P95 latency segment: mid-tone cyan, lighter than the P50 action fill, >= 3.5:1 on card and inset. */
+    --gp-p95-fill: color-mix(in oklab, var(--accent-primary) 78%, var(--surface-card));
   }
   [data-theme="dark"] {
     --gp-accent-ink: var(--accent-focus-ring);
     --gp-action-bg: color-mix(in oklch, var(--accent-primary) 85%, var(--surface-inset));
     --gp-action-bg-hover: color-mix(in oklch, var(--accent-primary) 76%, var(--surface-inset));
+    --gp-p95-fill: color-mix(in oklch, var(--accent-primary) 45%, var(--ink-muted));
   }
 }
 
