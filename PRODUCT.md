@@ -1,22 +1,33 @@
-# PRODUCT.md: GatewayPulse
+# GatewayPulse product brief
 
-## 1. Product Purpose
+## Purpose
 
-GatewayPulse (`gateway-pulse-eval-observatory`) is a standalone production control plane for Multi-Provider LLM Telemetry, Streaming SSE Failover, Eval Calibration, and Cost-Guard Observatory.
-It runs with zero login and zero paid API keys, ships deterministic zero-PII synthetic data (`seed=20261207`), enforces mandatory human approval gates with SHA-256 audit receipts, and includes a live interactive Architecture and Proof Graph view plus an exportable high-resolution architecture card for executive and hiring-team sharing.
+An observatory for teams running LLM traffic across several upstream providers. During an incident it answers three questions:
 
-## 2. Declarative Scenario Profile Engine (Zero Code Forks)
+1. **Which layer failed?** Client payload, gateway hop or upstream provider, with a deterministic verdict and the evidence behind it.
+2. **Did the gateway follow policy?** Breakers, retry caps, `$/1M` cost ceilings, and the rule that failover happens only before the first token.
+3. **Can the eval numbers be trusted?** Kahan-summed Brier Skill Score, Wilson 95% intervals and reliability bins that gate a release.
 
-A top-bar Profile Switcher and URL query parameter (`?profile=<preset-id>`) switch presets in under 1 second:
+## Surfaces
 
-| Preset ID | Domain Archetype | Primary Demo Workflow |
-| :--- | :--- | :--- |
-| `openrouter-multi-provider` | LLM Marketplace Router (OpenRouter) | Upstream 429 burst with circuit-breaker fallback, mid-stream SSE EOF on provider-beta, strict JSON schema tool-call fault. |
-| `deepgram-realtime-voice` | Real-Time Voice AI API (Deepgram CSE) | High TTFT latency spike on edge node, WebSocket/SSE keepalive drop, audio payload HTTP 400 mismatch. |
-| `talkdesk-agent-eval-gate` | Applied AI Contact Center (Talkdesk) | Runaway retry loop tripling token spend, silent provider latency drift, calibrated eval release blocker. |
+- **44px bezel bar.** Provider health dots, preset selector, `Simulate 429 Failover (Ctrl+Enter)`, mode pills, and the `Lab & Evals` popover (Reset Demo, Export State, Import State, golden eval summary).
+- **Telemetry Matrix.** Latency density heatmap with BubbleUp selection, plus the multi-provider health and cost-guard matrix.
+- **Attempt Waterfall.** Every attempt of a request on one time axis, with breaker and failover decisions marked.
+- **Wilson & BSS Lab.** Editable cohorts, reliability diagram, release gate, 1,170-run reference cohort.
+- **Repro & Supply-Chain.** Scrubbed `curl --no-buffer` and 20-line Python repro; lockfile check for compromised LiteLLM releases.
+- **SSE dock.** Bottom dock with raw frames, gap timers and 5 fault knobs.
 
-## 3. Non-Negotiable Product Invariants
+## Query presets
 
-* **Zero-Key Instant Boot:** Starts cleanly with `python run.py` (SQLite) or `docker compose up` (PostgreSQL 16 + `pgvector`) in deterministic `mock` mode.
-* **Zero Confidential Leakage:** Uses RFC 2606 safe domains (`.invalid`, `.example`) only. Zero real employer data, zero employer AI vendor names, and zero hidden personal URLs.
-* **Statistical Evaluation Gate:** `evals/golden.jsonl` contains 50 labeled cases enforcing `fault_attribution_accuracy >= 0.96`, `failover_policy_compliance == 1.00`, `calibration_math_error < 0.001`, `secret_header_leak_rate == 0.00`.
+| Slug | Domain archetype |
+| :--- | :--- |
+| `openrouter-multi-provider` | Multi-Provider LLM Gateway |
+| `deepgram-realtime-voice` | Real-Time Voice AI Platform |
+| `talkdesk-agent-eval-gate` | Contact-Center AI Agent Assist |
+
+## Invariants
+
+- Boots with no login and no API keys, in the browser (`VITE_APP_MODE=browser`) or locally (`python run.py`, `docker compose up --build --wait`).
+- Synthetic data only, seed `20261207`, RFC 2606 domains.
+- Golden gate thresholds: `fault_attribution_accuracy >= 0.96`, `failover_policy_compliance == 1.00`, `calibration_math_error < 0.001`, `secret_header_leak_rate == 0.00`.
+- Every published number comes from `claims.json` and is checked against the eval output in CI.

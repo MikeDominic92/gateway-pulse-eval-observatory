@@ -1,209 +1,101 @@
 # GatewayPulse
 
-**Multi-provider LLM telemetry, streaming SSE failover, statistical eval calibration and cost-guard observatory.**
+Tells you which layer broke an LLM stream (client, gateway or upstream provider) and proves the gateway only failed over before the first token, so a mid-stream error never turns into duplicate tokens or a double bill: <!-- claim:eval_pass -->50/50<!-- /claim --> golden evals, <!-- claim:secret_leak_rate -->0.00%<!-- /claim --> secret leak rate, <!-- claim:policy_compliance -->100%<!-- /claim --> failover policy compliance.
 
-`gateway-pulse-eval-observatory` is a standalone control plane for teams that run LLM traffic across several upstream providers. It answers three questions an on-call engineer is asked during an incident:
+[![CI](https://img.shields.io/github/actions/workflow/status/MikeDominic92/gateway-pulse-eval-observatory/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/MikeDominic92/gateway-pulse-eval-observatory/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-047857?style=flat-square)](./LICENSE)
+[![Golden evals 50/50](https://img.shields.io/badge/golden%20evals-50%2F50-047857?style=flat-square)](./golden/results.json)
+[![Live demo](https://img.shields.io/badge/live%20demo-URL%20in%20About-0F172A?style=flat-square)](https://github.com/MikeDominic92/gateway-pulse-eval-observatory)
 
-1. **Who is at fault?** The client payload, the gateway hop, or the upstream provider. Every trace gets a deterministic 3-way verdict with confidence and an evidence trail.
-2. **Is the gateway behaving?** The gateway's circuit breakers, retry caps, failover lanes and cost-per-million-token guards are checked for policy compliance.
-3. **Can we trust the eval numbers?** Brier Skill Score, Wilson 95% confidence intervals and reliability bins are computed exactly, and they gate releases.
+[Live Browser Demo](https://github.com/MikeDominic92/gateway-pulse-eval-observatory) · [30-Second Test](#30-second-browser-test) · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](./docs/ARCHITECTURE.md) · [Engineering Decisions](#engineering-decisions--tradeoffs)
 
-It boots with **zero login and zero paid API keys**, ships **deterministic zero-PII synthetic data** (`seed=20261207`), and puts every outage brief behind a **mandatory human approval gate**. Decisions are recorded as **SHA-256 hash-chained audit receipts**, and nothing is ever sent externally, even after approval.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/arch-dark.png">
+  <img alt="Request path: client, gateway cost guard, provider alpha attempt, 429 and circuit breaker, failover to the next healthy provider before the first token, WHATWG SSE consumer, then telemetry, calibration lab and SHA-256 receipt chain" src="./docs/arch-light.png" width="760">
+</picture>
 
-![GatewayPulse architecture](docs/architecture.svg)
+> [!NOTE]
+> Runs in your browser on synthetic RFC 2606 data, seed 20261207, no login, no API keys. The full FastAPI + SQLite/PostgreSQL 16 backend and test suite live in this repo. The live demo URL is in this repo's About field.
 
----
+## 30-Second Browser Test
 
-## Quickstart
+1. Open the live demo (URL in the repo About field). The dark telemetry deck paints already seeded from `20261207`; there is no login wall.
+2. Click `Simulate 429 Failover (Ctrl+Enter)` in the top bar. The breaker opens on provider α, the gateway fails over before the first token to the next lane whose breaker is closed and whose $/1M sits under the ceiling, and a new row appears in the event log while the dock streams the attempt frame by frame.
+3. In the bottom SSE dock, flip the `OpenRouter HTTP 200 Mid-Stream Error` knob and watch the verdict read `FAILOVER BLOCKED (POST-FIRST-TOKEN)`. Open `Wilson & BSS Lab`, type predictions `0.9, 0.1` and outcomes `1, 0`: the lab shows `BSS 0.9600`. Press F5 and the state is still there. Open `Lab & Evals` and click `Reset Demo` to return to seed 20261207.
 
-### Option A: one command, SQLite, no keys
-
-```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r backend/requirements.txt
-python run.py
-```
-
-Open **http://127.0.0.1:8000**. The API auto-creates `gatewaypulse_demo.db` and seeds it on first boot. If `frontend/dist/index.html` exists, the built SPA is served at `/` with SPA fallback. Build it once with:
-
-```bash
-cd frontend && npm install && npm run build
-```
-
-### Option B: Docker Compose (PostgreSQL 16 + pgvector)
+## 3-Minute Local Verification
 
 ```bash
-docker compose up --build
+git clone https://github.com/MikeDominic92/gateway-pulse-eval-observatory.git && cd gateway-pulse-eval-observatory
+python -m venv .venv && . .venv/bin/activate && pip install -r backend/requirements.txt
+python -m pytest backend/tests -q -rs        # services, API, golden evals, claims parity
+python evals/run_eval.py                     # 50-case gate; writes evals/results/latest.json and golden/results.json
+python scripts/check_confidentiality.py      # no PII, secrets, personal URLs or home paths
+(cd frontend && npm ci && VITE_APP_MODE=browser npm run build)
+(cd e2e && npm ci && npx playwright test)
+docker compose up --build --wait             # optional: PostgreSQL 16 + FastAPI + web
 ```
 
-| Service | Image / build | URL |
-| :--- | :--- | :--- |
-| `db` | `pgvector/pgvector:pg16` (`pg_isready` healthcheck) | internal `db:5432` |
-| `api` | `./backend` (FastAPI + Uvicorn, `/api/health` healthcheck) | http://127.0.0.1:8000 |
-| `web` | `./frontend` (static SPA, proxies `/api/` to `api`) | http://127.0.0.1:8080 |
+`make verify` runs the Python gates, the diagram freshness check and the browser build in one go. Expected output, quoted from `golden/results.json` and checked by `backend/tests/test_claims_parity.py`:
 
-### Environment variables
+<!-- metrics:start -->
+```text
+$ python -m pytest backend/tests -q -rs
+128 passed
 
-| Variable | Default | Purpose |
-| :--- | :--- | :--- |
-| `APP_HOST` | `127.0.0.1` | Bind host for `run.py` |
-| `APP_PORT` | `8000` | Bind port for `run.py` |
-| `DATABASE_URL` | `sqlite:///./gatewaypulse_demo.db` | `sqlite:///...` (stdlib) or `postgresql://...` (psycopg) |
-| `APP_LLM_MODE` | `mock` | Deterministic provider simulator; no network calls |
-| `APP_DEFAULT_PROFILE` | `openrouter-multi-provider` | Profile used when `?profile=` is omitted |
-
-No API key is read or required in `mock` mode. See `.env.example`.
-
----
-
-## Scenario profiles (declarative, zero code forks)
-
-Profiles live in `profiles/*.json` and are selected with `?profile=<id>` on every read endpoint. Every profile runs the same three mock upstreams: `provider-alpha` (primary), `provider-beta` (fallback and active fault target), and `provider-gamma` (low-cost reroute lane).
-
-| Profile ID | Domain archetype | Primary demo workflow | TTFT SLA | Budget ceiling |
-| :--- | :--- | :--- | ---: | ---: |
-| `openrouter-multi-provider` (default) | LLM Marketplace Router (OpenRouter #10) | Upstream 429 burst with circuit-breaker fallback, mid-stream SSE EOF on provider-beta, strict JSON schema tool-call fault | 420 ms | $12.50 / 1M tokens |
-| `deepgram-realtime-voice` | Real-Time Voice AI API (Deepgram CSE #7) | High TTFT latency spike on an edge node, WebSocket/SSE keepalive drop, audio payload HTTP 400 mismatch | 300 ms | $9.00 / 1M tokens |
-| `talkdesk-agent-eval-gate` | Applied AI Contact Center (Talkdesk #16) | Runaway retry loop tripling token spend, silent provider latency drift, calibrated eval release blocker | 900 ms | $7.50 / 1M tokens |
-
-### Fault scenarios (`POST /api/gateway/simulate`)
-
-| Scenario | Layer at fault | Expected gateway behavior |
-| :--- | :--- | :--- |
-| `upstream_429_burst` | upstream provider | Breaker opens on 429 rate over threshold, fails over to `provider-alpha` |
-| `mid_stream_sse_eof` | upstream provider | Stream ends without `[DONE]`; resumed on `provider-alpha` |
-| `client_schema_400` | client | Reject with no failover (retrying a bad payload elsewhere wastes spend) |
-| `gateway_timeout_504` | gateway | Retried once via an alternate gateway hop; no provider failover (upstream cleared) |
-| `runaway_retry_cost_guard` | gateway | Retry cap enforced, spend over ceiling rerouted to `provider-gamma` |
-| `ttft_edge_spike` | upstream provider | TTFT over SLA; fails over to `provider-alpha` (`provider-beta` when alpha is the suspect) |
-
----
-
-## API contract
-
-All responses are JSON. Invalid input returns `400`, `404`, or `422` with a detail message.
-
-| Method | Path | Purpose |
-| :--- | :--- | :--- |
-| `GET` | `/api/health` | Liveness, DB dialect, seed, table counts |
-| `GET` | `/api/profiles` | The three scenario profiles and the default |
-| `POST` | `/api/demo/reset` | Deterministic re-seed from `seed=20261207` |
-| `GET` | `/api/providers/matrix?profile=` | P50/P95/P99, TTFT, 429 rate, error rate, token burn, circuit state, policies, failover log, cost-guard alerts |
-| `POST` | `/api/gateway/simulate` | Inject one of 6 faults; returns trace, failover event, cost-guard alert, isolation verdict, SSE frames |
-| `GET` | `/api/traces?profile=&limit=` | Request traces with headers summary and frame-level SSE logs |
-| `POST` | `/api/traces/isolate` | 3-way verdict (`client` / `gateway` / `upstream_provider`) by `trace_id` or raw diagnostic payload |
-| `POST` | `/api/repro/export` | Scrubbed `curl -v` plus a ~20-line stdlib Python A/B probe, with `secret_leak_check` |
-| `GET` | `/api/calibration?profile=` | Brier, BSS, Wilson 95% CI, pass@k, latency percentiles, schema adherence, reliability bins, release gate |
-| `GET` | `/api/outages?profile=` | Draft outage briefs with fallback workarounds, pending human approval |
-| `POST` | `/api/outage/approve` | Human decision; writes a SHA-256 hash-chained receipt; external send stays blocked |
-| `GET` | `/api/receipts/verify` | Full chain integrity check; reports any tampered row or broken link |
-| `GET` | `/api/evals/latest` | Latest 50-case golden eval scorecard |
-
----
-
-## Deterministic synthetic seed
-
-`python scripts/seed_synthetic.py --reset` (and `POST /api/demo/reset`) rebuild the database from `random.Random(20261207)`. Two resets produce identical rows and identical receipt hashes.
-
-| Table | Rows | Contents |
-| :--- | ---: | :--- |
-| `provider_endpoints` | 9 | 3 upstreams x 3 profiles |
-| `routing_policies` | 9 | 3 per profile: breaker thresholds, retry caps, cost ceilings |
-| `request_traces` | 300 | 100 per profile: latency tails, 429 bursts, SSE drops, 400 payload faults, 504 timeouts, retry cost spikes |
-| `sse_frame_logs` | 40 | Frame timestamps with TTFT, inter-token deltas, premature EOF, keepalive drop, malformed JSON deltas |
-| `failover_events` | 24 | Linked to faulty traces, with recovery time and policy compliance |
-| `cost_guard_alerts` | 9 | Observed vs ceiling $/1M and the action taken |
-| `eval_episodes` | 120 | 40 per profile: predicted probability, binary outcome, latency, schema adherence |
-| `incident_updates` | 6 | 2 outage scenarios per profile, drafted and pending approval |
-| `audit_receipts` | 6 | Genesis-anchored SHA-256 chain (genesis = 64 zeros) |
-
-All emails use RFC 2606 reserved domains (`.example`, `.invalid`). No personal data, no real customer data.
-
----
-
-## Statistical method
-
-| Quantity | Definition |
-| :--- | :--- |
-| Brier score | `BS = mean((p_i - y_i)^2)` |
-| Reference (climatology) | `BS_ref = mean((y_bar - y_i)^2)`; guarded when `BS_ref == 0` |
-| Brier Skill Score | `BSS = 1 - BS / BS_ref` |
-| Wilson 95% CI | score interval for `(k, n)` with `z = 1.959963984540054` |
-| Pass@1 / Pass@3 / Pass^3 | single-shot success, at-least-one-of-3, all-3 stability |
-| Reliability diagram | 5 equal-width bins with mean predicted, observed frequency, count, and per-bin Wilson 95% CI |
-
-The release gate passes when `BSS >= 0.50` and JSON schema adherence `>= 0.95`.
-
----
-
-## 50-case golden eval gate
-
-`evals/golden.jsonl` holds 50 labeled cases. `evals/run_eval.py` runs every case through the real backend services (no canned results), writes `evals/results/latest.json`, and exits non-zero if any threshold fails.
-
-| Category | Cases |
-| :--- | ---: |
-| 3-way fault isolation (5 client, 5 gateway, 5 upstream) | 15 |
-| SSE / 429 / 502 / 504 header and frame diagnostics, including repro secret scrubbing | 15 |
-| Failover and cost-guard policy compliance | 10 |
-| Exact BSS and Wilson 95% CI math against analytic ground truth | 10 |
-
-| Threshold | Gate |
-| :--- | :--- |
-| `fault_attribution_accuracy` | `>= 0.96` |
-| `failover_policy_compliance` | `== 1.00` |
-| `calibration_math_error` | `< 0.001` |
-| `secret_header_leak_rate` | `== 0.00` |
-
-**Current scorecard (seed 20261207):** 50/50 cases pass (Wilson 95% CI 0.9287-1.0). Fault attribution 1.00, failover compliance 1.00, calibration math error 0.0, secret leak rate 0.00.
-
-| Profile | Brier Skill Score | Accuracy (Wilson 95% CI) | Schema adherence | Release gate |
-| :--- | ---: | :--- | ---: | :--- |
-| `openrouter-multi-provider` | 0.708 | 0.950 (0.835-0.986) | 0.975 | PASS |
-| `deepgram-realtime-voice` | 0.680 | 0.950 (0.835-0.986) | 0.975 | PASS |
-| `talkdesk-agent-eval-gate` | 0.440 | 0.875 (0.739-0.945) | 0.925 | BLOCK (shows the gate stopping a release) |
-
----
-
-## Developer commands
-
-```bash
-python scripts/seed_synthetic.py --reset      # deterministic re-seed
-pytest backend/tests -v                       # unit + API tests
-python evals/run_eval.py --save-baseline      # 50-case eval gate (+ baseline snapshot)
-python scripts/generate_svg_diagram.py        # regenerate docs/architecture.svg (add --check in CI)
-python scripts/check_confidentiality.py       # zero-PII / secret / personal-URL gate
+$ python evals/run_eval.py | tail -8
+golden evals       50/50 pass (Wilson 95% CI [0.9287, 1.0000])
+secret leak rate   0.00%
+policy compliance  100%
+fault attribution  100%
+calibration error  0.000000
+eval BSS           0.6084 over 120 episodes
+reference cohort   BSS 0.708 over 1,170 runs (10 bins)
+sanity vector      BSS 0.9600 for [0.9, 0.1] vs [1, 0]
 ```
+<!-- metrics:end -->
 
-CI (`.github/workflows/ci.yml`) runs the confidentiality gate, pytest, the eval gate, the SVG freshness check, the frontend build, and Playwright E2E against the live API.
+Every number above lives once in [`claims.json`](./claims.json). The README, the browser UI and the diagram footer read from it, and the parity test fails CI if any of them drifts from what `evals/run_eval.py` computes. Re-running the gate is byte-stable (`generated_at` is pinned to the seed date or `SOURCE_DATE_EPOCH`), so it never dirties the tree.
 
----
+## Engineering Decisions & Tradeoffs
 
-## Security and zero-PII guarantees
+Rejected alternatives:
 
-- **Zero keys, zero login.** `APP_LLM_MODE=mock` simulates every upstream locally; nothing leaves the machine.
-- **RFC 2606 only.** All synthetic identities use `.example` or `.invalid` domains.
-- **Secret scrubbing.** Repro exports replace `Authorization`, `X-API-Key`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, `Bearer ...`, `sk-...` and `api_key=...` values with `<REDACTED_API_KEY>`, then re-scan their own output and report `secret_leak_check: "PASS"` only when nothing survives.
-- **Human approval gate.** Outage briefs are drafts until a named human approves them. Every response carries `external_send_blocked: true` and `delivery_mode: "local_signed_receipt_only"`. There are no autonomous external sends.
-- **Tamper-evident receipts.** Each decision is hashed as SHA-256 over canonical JSON (`sort_keys=True`, compact separators) plus `prev_receipt_hash`, starting from a 64-zero genesis hash. `GET /api/receipts/verify` recomputes the whole chain and lists any broken link.
-- **Confidentiality CI gate.** `scripts/check_confidentiality.py` blocks non-RFC 2606 emails, real secret formats, banned vendor and internal-marker strings, personal profile URLs, and local home-directory paths.
+- **Native `EventSource`.** GET only, no request body, no custom headers, and it hides the HTTP status and response headers. A chat completion is a POST with a JSON body, and gating failover on "has the first token arrived" needs the status and every byte. The consumer is `fetch()` plus a WHATWG §9.2 line parser over `response.body`.
+- **MSW or a service worker mock.** It would intercept `fetch` in a second execution context and need its own lifecycle and scope rules. The browser build instead feeds an in-process `new Response(new ReadableStream(...))` into the exact same consumer parser the live path uses, so the simulator cannot pass while the real parser fails.
+- **Whole app state in `localStorage`.** Synchronous, string-only, about 5 MB, and a quota error loses the write. Small prefs and the active scenario go to one versioned `localStorage` key; SHA-256 receipts go to IndexedDB through `idb` with `{ durability: "strict" }` so an approved receipt survives a crash.
 
----
+Production failure modes the simulator reproduces and the parser handles:
 
-## Repository layout
+- **Multi-byte UTF-8 split across chunks.** A 3-byte character arrives as 2 bytes, then 1. Decoding each chunk alone yields `U+FFFD`. The consumer keeps one `TextDecoder` and calls it with `{ stream: true }`; the `Mid-UTF-8 Byte Split` knob shows zero replacement characters next to the count a per-chunk decoder would have produced.
+- **HTTP 200, then `finish_reason: "error"` after the first token.** The status line already said success and tokens already reached the user. Failing over now replays the prompt on another provider: duplicate tokens and a second bill. Failover is allowed only before the first token; after it the verdict is `FAILOVER BLOCKED (POST-FIRST-TOKEN)`.
+- **`data:[DONE]` with no space after the colon.** Valid per WHATWG §9.2 (one optional leading space is stripped), so the stream completes, but log pipelines that match `startsWith("data: ")` silently drop the terminator and record an unfinished stream.
+- **Truncated EOF without a trailing blank line.** The last event was never dispatched. Per the spec the incomplete trailing event is discarded, not guessed at; the dock attributes it to the hop that closed the socket (GATEWAY) and shows the discarded bytes.
+- **Idle proxies cutting quiet streams.** A long tool call can go silent longer than Nginx's default 60s `proxy_read_timeout` or a 100s edge idle timeout. `: ping` comment frames keep the connection warm and are ignored by the parser.
+- **503 "no provider meets routing requirements".** Caused by contradictory routing such as `zdr: true` with an `only: [...]` list that contains no zero-data-retention provider. It is classified as a CLIENT config fault, not an upstream outage, so it never triggers failover.
+- **Compromised LiteLLM releases.** The `Repro & Supply-Chain` lockfile check flags LiteLLM `1.82.7`, `1.82.8` and `1.107.0` (a `.pth` credential-theft hook) and recommends pinning `<= 1.106.2` and rotating every provider key the environment held.
+
+Longer write-ups: [docs/DECISIONS.md](./docs/DECISIONS.md).
+
+## Architecture
+
+[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) covers the request path, the 3-way fault isolator, the calibration math (Kahan-summed Brier, climatology reference, Wilson 95% CI with `z = 1.959963984540054`), the API contract, the browser-standalone mode and persistence. Design tokens and the visual system: [DESIGN.md](./DESIGN.md) and [tokens.json](./tokens.json). Data sources: [DATA_PROVENANCE.md](./DATA_PROVENANCE.md).
+
+## Repo layout
 
 ```
-backend/app/            FastAPI app, DB layer (SQLite + PostgreSQL 16), services
-backend/tests/          pytest suites
-profiles/               declarative scenario profiles (JSON)
-scripts/                seeder, SVG generator, confidentiality gate
-evals/                  golden.jsonl, run_eval.py, results/
-frontend/               React SPA (Vite build served by run.py or nginx)
-e2e/                    Playwright multi-viewport suite
-docs/                   architecture, blueprint, security, walkthrough, architecture.svg
-run.py                  one-command local launcher
-docker-compose.yml      db + api + web
+backend/app/        FastAPI app, SQLite + PostgreSQL 16 layer, gateway / SSE / calibration services
+backend/tests/      pytest suites, including claims parity
+evals/              golden.jsonl (50 cases), run_eval.py, results/latest.json
+golden/             reference_cohort.json (1,170 runs), results.json (CI output)
+profiles/           query presets selected with ?profile=<slug>
+frontend/           React + Vite observatory; VITE_APP_MODE=browser runs with no backend
+e2e/                Playwright suite
+scripts/            seeder, diagram generator + PNG renderer, confidentiality and copy gates
+docs/               architecture, decisions, walkthrough, diagrams
+claims.json         single source of truth for every published metric
 ```
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](./LICENSE). Security reports: [SECURITY.md](./SECURITY.md).

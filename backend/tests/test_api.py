@@ -27,7 +27,7 @@ def test_profiles(client):
     for p in body["profiles"]:
         assert keys <= set(p)
         assert p["providers"] == ["provider-alpha", "provider-beta", "provider-gamma"]
-    assert body["profiles"][0]["target_company"] == "OpenRouter (#10)"
+    assert body["profiles"][0]["target_company"] == "Multi-Provider LLM Gateway"
     assert body["profiles"][0]["budget_ceiling_usd_per_1m"] == 12.5
     assert body["profiles"][0]["sla_ttft_ms"] == 420
 

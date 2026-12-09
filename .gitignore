@@ -19,3 +19,5 @@ evals/results/*.tmp
 .DS_Store
 Thumbs.db
 qa-craft/
+.preview.pid
+.preview.log

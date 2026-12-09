@@ -1,0 +1,108 @@
+{
+  "name": "1,170-run reference cohort",
+  "seed": 20261207,
+  "runs": 1170,
+  "description": "Ten-bin synthetic calibration cohort. Every run in bin i carries forecast mean_predicted; positives runs resolved to outcome 1.",
+  "bins": [
+    {
+      "bin": 0,
+      "range": [
+        0.0,
+        0.1
+      ],
+      "mean_predicted": 0.03,
+      "count": 430,
+      "positives": 11
+    },
+    {
+      "bin": 1,
+      "range": [
+        0.1,
+        0.2
+      ],
+      "mean_predicted": 0.14,
+      "count": 60,
+      "positives": 9
+    },
+    {
+      "bin": 2,
+      "range": [
+        0.2,
+        0.3
+      ],
+      "mean_predicted": 0.25,
+      "count": 40,
+      "positives": 10
+    },
+    {
+      "bin": 3,
+      "range": [
+        0.3,
+        0.4
+      ],
+      "mean_predicted": 0.35,
+      "count": 30,
+      "positives": 10
+    },
+    {
+      "bin": 4,
+      "range": [
+        0.4,
+        0.5
+      ],
+      "mean_predicted": 0.45,
+      "count": 25,
+      "positives": 12
+    },
+    {
+      "bin": 5,
+      "range": [
+        0.5,
+        0.6
+      ],
+      "mean_predicted": 0.55,
+      "count": 25,
+      "positives": 14
+    },
+    {
+      "bin": 6,
+      "range": [
+        0.6,
+        0.7
+      ],
+      "mean_predicted": 0.65,
+      "count": 30,
+      "positives": 20
+    },
+    {
+      "bin": 7,
+      "range": [
+        0.7,
+        0.8
+      ],
+      "mean_predicted": 0.76,
+      "count": 40,
+      "positives": 30
+    },
+    {
+      "bin": 8,
+      "range": [
+        0.8,
+        0.9
+      ],
+      "mean_predicted": 0.87,
+      "count": 70,
+      "positives": 57
+    },
+    {
+      "bin": 9,
+      "range": [
+        0.9,
+        1.0
+      ],
+      "mean_predicted": 0.97,
+      "count": 420,
+      "positives": 404
+    }
+  ]
+}

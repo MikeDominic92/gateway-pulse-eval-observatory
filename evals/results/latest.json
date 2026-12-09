@@ -3,7 +3,7 @@
   "total_cases": 50,
   "passed_cases": 50,
   "overall_pass": true,
-  "generated_at": "2026-12-09T19:42:14Z",
+  "generated_at": "2026-12-07T00:00:00Z",
   "seed": 20261207,
   "metrics": {
     "fault_attribution_accuracy": 1.0,
@@ -44,6 +44,28 @@
       "actual": 0.0,
       "pass": true
     }
+  },
+  "reference_cohort": {
+    "source": "golden/reference_cohort.json",
+    "runs": 1170,
+    "bins": 10,
+    "positives": 577,
+    "brier_score": 0.072977,
+    "brier_reference": 0.249953,
+    "bss": 0.708
+  },
+  "sanity_vector": {
+    "predictions": [
+      0.9,
+      0.1
+    ],
+    "outcomes": [
+      1,
+      0
+    ],
+    "brier_score": 0.01,
+    "brier_reference": 0.25,
+    "bss": 0.96
   },
   "categories": [
     {

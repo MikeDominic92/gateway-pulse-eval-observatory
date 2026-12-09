@@ -4,14 +4,18 @@
 Runs every case in evals/golden.jsonl against the real backend services on a
 fresh, deterministically seeded temporary SQLite database (the demo DB is never
 touched), checks the four release thresholds, and writes evals/results/latest.json
-(plus evals/results/baseline.json with --save-baseline). Exit code 0 only when
-every threshold passes.
+and golden/results.json (identical bytes; plus evals/results/baseline.json with
+--save-baseline). Exit code 0 only when every threshold passes.
+
+Output is deterministic: ``generated_at`` is the seed date (2026-12-07T00:00:00Z)
+unless SOURCE_DATE_EPOCH is set, so re-running the gate never dirties the tree.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import math
+import os
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -30,10 +34,17 @@ from app.profiles import get_profile, load_all  # noqa: E402
 from app.seed import seed_database  # noqa: E402
 from app.services import gateway_router, repro_generator, sse_debugger  # noqa: E402
 from app.services.eval_calibrator import (  # noqa: E402
-    brier_reference, brier_score, brier_skill_score, pass_at_k, pass_pow_k, wilson_dict, wilson_interval,
+    brier_reference, brier_score, brier_skill, brier_skill_score, cohort_brier, pass_at_k, pass_pow_k, wilson_dict,
+    wilson_interval,
 )
 
 SUITE_NAME = "GatewayPulse 50-Case Golden Eval Suite"
+SEED = 20261207
+DEFAULT_GENERATED_AT = "2026-12-07T00:00:00Z"
+GOLDEN_DIR = REPO_ROOT / "golden"
+REFERENCE_COHORT = GOLDEN_DIR / "reference_cohort.json"
+SANITY_PREDICTIONS = [0.9, 0.1]
+SANITY_OUTCOMES = [1, 0]
 CATEGORY_NAMES = {
     "fault_isolation": "3-Way Fault Isolation",
     "header_diagnostics": "SSE/429/502 Header Diagnostics",
@@ -159,6 +170,59 @@ def _threshold(name: str, actual: float) -> dict[str, Any]:
     return {"op": op, "target": target, "actual": round(actual, 6), "pass": bool(ok)}
 
 
+def generated_at() -> str:
+    """Seed-derived constant timestamp; honours SOURCE_DATE_EPOCH for reproducible builds."""
+    epoch = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if epoch.isdigit():
+        return datetime.fromtimestamp(int(epoch), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return DEFAULT_GENERATED_AT
+
+
+def reference_cohort(path: Path = REFERENCE_COHORT) -> dict[str, Any] | None:
+    """Kahan-summed Brier / BSS over the 1,170-run synthetic reference cohort."""
+    if not path.is_file():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    r = cohort_brier(data["bins"])
+    return {
+        "source": "golden/reference_cohort.json",
+        "runs": r["runs"],
+        "bins": len(data["bins"]),
+        "positives": r["positives"],
+        "brier_score": round(r["brier_score"], 6),
+        "brier_reference": round(r["brier_reference"], 6),
+        "bss": round(r["bss"], 4),
+    }
+
+
+def sanity_vector() -> dict[str, Any]:
+    r = brier_skill(SANITY_PREDICTIONS, SANITY_OUTCOMES)
+    return {"predictions": SANITY_PREDICTIONS, "outcomes": SANITY_OUTCOMES,
+            "brier_score": round(r["brier_score"], 6), "brier_reference": round(r["brier_reference"], 6),
+            "bss": round(r["bss"], 4)}
+
+
+def summary_lines(report: dict[str, Any]) -> list[str]:
+    """Human-readable gate summary. README's metrics block quotes these lines verbatim."""
+    m = report["metrics"]
+    ci = m["overall_wilson_ci_95"]
+    lines = [
+        f"golden evals       {report['passed_cases']}/{report['total_cases']} pass "
+        f"(Wilson 95% CI [{ci['low']:.4f}, {ci['high']:.4f}])",
+        f"secret leak rate   {m['secret_header_leak_rate'] * 100:.2f}%",
+        f"policy compliance  {m['failover_policy_compliance'] * 100:.0f}%",
+        f"fault attribution  {m['fault_attribution_accuracy'] * 100:.0f}%",
+        f"calibration error  {m['calibration_math_error']:.6f}",
+        f"eval BSS           {m['brier_skill_score']:.4f} over {m['calibration_episodes']} episodes",
+    ]
+    ref = report.get("reference_cohort")
+    if ref:
+        lines.append(f"reference cohort   BSS {ref['bss']:.3f} over {ref['runs']:,} runs ({ref['bins']} bins)")
+    sv = report["sanity_vector"]
+    lines.append(f"sanity vector      BSS {sv['bss']:.4f} for {sv['predictions']} vs {sv['outcomes']}")
+    return lines
+
+
 def run_suite(golden_path: Path | None = None) -> dict[str, Any]:
     cases = load_cases(golden_path)
     with tempfile.TemporaryDirectory(prefix="gp-eval-") as tmp:
@@ -208,8 +272,8 @@ def run_suite(golden_path: Path | None = None) -> dict[str, Any]:
         "total_cases": len(results),
         "passed_cases": passed,
         "overall_pass": overall,
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "seed": 20261207,
+        "generated_at": generated_at(),
+        "seed": SEED,
         "metrics": {
             **{k: round(v, 6) for k, v in metrics_raw.items()},
             "brier_skill_score": round(brier_skill_score(probs, outs), 4),
@@ -217,6 +281,8 @@ def run_suite(golden_path: Path | None = None) -> dict[str, Any]:
             "overall_wilson_ci_95": wilson_dict(passed, len(results)),
         },
         "thresholds": thresholds,
+        "reference_cohort": reference_cohort(),
+        "sanity_vector": sanity_vector(),
         "categories": categories,
         "failed_cases": [{"id": r["id"], "name": r["name"], "checks": r["checks"], "actual": r["actual"]}
                          for r in results if not r["passed"]],
@@ -235,6 +301,8 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     text = json.dumps(report, indent=2) + "\n"
     (out_dir / "latest.json").write_text(text, encoding="utf-8")
+    GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
+    (GOLDEN_DIR / "results.json").write_text(text, encoding="utf-8")
     if args.save_baseline:
         (out_dir / "baseline.json").write_text(text, encoding="utf-8")
     summary = {k: report[k] for k in ("suite_name", "total_cases", "passed_cases", "overall_pass")}
@@ -244,6 +312,7 @@ def main(argv: list[str] | None = None) -> int:
     if report["failed_cases"]:
         summary["failed_cases"] = report["failed_cases"]
     print(json.dumps(summary, indent=2))
+    print("\n".join(summary_lines(report)))
     return 0 if report["overall_pass"] else 1
 
 

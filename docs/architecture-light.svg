@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="440" viewBox="0 0 800 440" role="img" aria-labelledby="gp-title gp-desc">
+<title id="gp-title">GatewayPulse request path, failover window and evidence sinks</title>
+<desc id="gp-desc">A client request passes the gateway cost guard, then a provider alpha attempt. A 429 opens the circuit breaker on alpha and the gateway fails over to provider beta, allowed only before the first token. Both attempts stream into one WHATWG SSE consumer, which feeds the Telemetry Matrix, the Wilson and BSS Lab, and a SHA-256 receipt chain.</desc>
+<defs>
+<style>.d{font-family:Archivo, sans-serif;font-weight:600;font-size:12.5px;font-variation-settings:'wdth' 110;letter-spacing:-0.01em}.h{font-family:Archivo, sans-serif;font-weight:600;font-size:19px;font-variation-settings:'wdth' 110;letter-spacing:-0.01em}.b{font-family:'Public Sans', sans-serif;font-size:11px}.m{font-family:'Roboto Mono', monospace;font-size:10.5px;font-variant-numeric:tabular-nums}.s{font-family:'Roboto Mono', monospace;font-size:9.5px;font-variant-numeric:tabular-nums}.g{font-family:'Roboto Mono', monospace;font-weight:500}</style>
+<marker id="ah-muted" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L7,4 L0,7.2 z" fill="#475569"/></marker>
+<marker id="ah-accent" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L7,4 L0,7.2 z" fill="#047857"/></marker>
+<marker id="ah-warn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L7,4 L0,7.2 z" fill="#B45309"/></marker>
+<marker id="ah-crit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L7,4 L0,7.2 z" fill="#BE123C"/></marker>
+<pattern id="graticule" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0 L0 0 0 20" fill="none" stroke="rgba(4, 120, 87, 0.12)" stroke-width="1"/></pattern>
+</defs>
+<rect width="800" height="440" fill="#F1F5F9"/>
+<text x="32" y="36" class="h" fill="#0F172A">GatewayPulse</text>
+<text x="188" y="36" class="b" fill="#475569">request path, failover window, evidence sinks</text>
+<text x="768" y="36" class="s" fill="#475569" text-anchor="end">seed 20261207 · synthetic data · no keys</text>
+<rect x="16" y="56" width="768" height="330" rx="3" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="19" y1="56.5" x2="781" y2="56.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<rect x="32" y="180" width="356" height="80" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<rect x="33" y="181" width="198.36" height="78" fill="rgba(4, 120, 87, 0.07)"/>
+<rect x="231.36" y="181" width="155.64" height="78" fill="rgba(190, 18, 60, 0.07)"/>
+<rect x="33" y="181" width="354" height="78" fill="url(#graticule)"/>
+<text x="42" y="196" class="b" fill="#475569">failover window</text>
+<text x="237.36" y="196" class="s" fill="#0F172A">first token</text>
+<line x1="231.36" y1="186" x2="231.36" y2="254" stroke="#0F172A" stroke-width="1" stroke-dasharray="3 3"/>
+<polyline points="42,238 66,238 68,212 72,212 74,238 227.36,238" fill="none" stroke="#BE123C" stroke-width="1.5"/>
+<text x="78" y="220" class="s" fill="#BE123C">429 on α</text>
+<text x="124" y="231" class="s" fill="#B45309">reconnect on β</text>
+<polyline points="227.36,238 231.36,238 232.36,224 235.36,224 236.36,238 240.36,238 241.36,224 244.36,224 245.36,238 249.36,238 250.36,224 253.36,224 254.36,238 258.36,238 259.36,224 262.36,224 263.36,238 267.36,238 268.36,224 271.36,224 272.36,238 276.36,238 277.36,224 280.36,224 281.36,238 285.36,238 286.36,224 289.36,224 290.36,238 294.36,238 295.36,224 298.36,224 299.36,238 303.36,238 304.36,224 307.36,224 308.36,238 312.36,238 313.36,224 316.36,224 317.36,238 321.36,238 322.36,224 325.36,224 326.36,238 330.36,238 331.36,224 334.36,224 335.36,238 339.36,238 340.36,224 343.36,224 344.36,238 348.36,238 349.36,224 352.36,224 353.36,238 357.36,238 358.36,224 361.36,224 362.36,238 366.36,238 367.36,224 370.36,224 371.36,238" fill="none" stroke="#047857" stroke-width="1.5"/>
+<text x="42" y="252" class="s" fill="#047857">retry or fail over</text>
+<text x="378" y="252" class="s" fill="#BE123C" text-anchor="end">failover blocked</text>
+<path d="M198,112 H220" fill="none" stroke="#475569" stroke-width="1.25" marker-end="url(#ah-muted)"/>
+<path d="M388,112 H410" fill="none" stroke="#475569" stroke-width="1.25" marker-end="url(#ah-muted)"/>
+<path d="M578,112 H600" fill="none" stroke="#BE123C" stroke-width="1.25" marker-end="url(#ah-crit)"/>
+<path d="M685,148 V178" fill="none" stroke="#B45309" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#ah-warn)"/>
+<path d="M495,148 V178" fill="none" stroke="#047857" stroke-width="1.25" marker-end="url(#ah-accent)"/>
+<text x="501" y="166" class="s" fill="#475569">200 stream</text>
+<path d="M602,220 H580" fill="none" stroke="#B45309" stroke-width="1.25" marker-end="url(#ah-warn)"/>
+<path d="M495,260 V280" fill="none" stroke="#047857" stroke-width="1.25"/>
+<path d="M146.67,280 H653.33" fill="none" stroke="#047857" stroke-width="1.25"/>
+<path d="M146.67,280 V296" fill="none" stroke="#047857" stroke-width="1.25" marker-end="url(#ah-accent)"/>
+<path d="M400,280 V296" fill="none" stroke="#047857" stroke-width="1.25" marker-end="url(#ah-accent)"/>
+<path d="M653.33,280 V296" fill="none" stroke="#047857" stroke-width="1.25" marker-end="url(#ah-accent)"/>
+<g id="node-client">
+<rect x="32" y="76" width="166" height="72" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="35" y1="77.5" x2="195" y2="77.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="44" y="100" class="d" fill="#0F172A">Client</text>
+<text x="44" y="118" class="b" fill="#475569">synthetic RFC 2606 tenant</text>
+<text x="44" y="135" class="m" fill="#475569">POST stream=true</text>
+</g>
+<g id="node-guard">
+<rect x="222" y="76" width="166" height="72" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="225" y1="77.5" x2="385" y2="77.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="234" y="100" class="d" fill="#0F172A">Gateway cost guard</text>
+<text x="234" y="118" class="b" fill="#475569">$/1M ceiling, retry cap</text>
+<text x="234" y="135" class="m" fill="#475569">ceiling $12.50/1M</text>
+</g>
+<g id="node-alpha">
+<rect x="412" y="76" width="166" height="72" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="415" y1="77.5" x2="575" y2="77.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="424" y="100" class="d" fill="#0F172A">Provider <tspan class="g">α</tspan> attempt</text>
+<text x="424" y="118" class="b" fill="#475569">primary route</text>
+<text x="424" y="135" class="m" fill="#047857">attempt 1</text>
+</g>
+<g id="node-breaker">
+<rect x="602" y="76" width="166" height="72" rx="3" fill="#FFFFFF" stroke="#BE123C" stroke-width="1"/>
+<line x1="605" y1="77.5" x2="765" y2="77.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="614" y="100" class="d" fill="#0F172A">429 / circuit breaker</text>
+<text x="614" y="118" class="b" fill="#475569">honours Retry-After</text>
+<text x="614" y="135" class="m" fill="#BE123C">breaker open on α</text>
+</g>
+<g id="node-beta">
+<rect x="602" y="180" width="166" height="80" rx="3" fill="#FFFFFF" stroke="#B45309" stroke-width="1"/>
+<line x1="605" y1="181.5" x2="765" y2="181.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="614" y="204" class="d" fill="#0F172A">Failover <tspan class="g">β</tspan> attempt</text>
+<text x="614" y="222" class="b" fill="#475569">pre-first-token only</text>
+<text x="614" y="247" class="m" fill="#B45309">attempt 2, same body</text>
+</g>
+<g id="node-consumer">
+<rect x="412" y="180" width="166" height="80" rx="3" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="415" y1="181.5" x2="575" y2="181.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="424" y="204" class="d" fill="#0F172A">SSE consumer</text>
+<text x="424" y="222" class="b" fill="#475569">WHATWG §9.2 parser</text>
+<text x="424" y="247" class="m" fill="#047857">decode {stream:true}</text>
+</g>
+<g id="node-telemetry">
+<rect x="32" y="298" width="229.33" height="72" rx="3" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="35" y1="299.5" x2="258.33" y2="299.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="44" y="322" class="d" fill="#0F172A">Telemetry Matrix</text>
+<text x="44" y="340" class="b" fill="#475569">latency density, health, cost guard</text>
+<text x="44" y="357" class="m" fill="#047857">TTFT P50/P95/P99 ms</text>
+</g>
+<g id="node-lab">
+<rect x="285.33" y="298" width="229.33" height="72" rx="3" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="288.33" y1="299.5" x2="511.67" y2="299.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="297.33" y="322" class="d" fill="#0F172A">Wilson &amp; BSS Lab</text>
+<text x="297.33" y="340" class="b" fill="#475569">Kahan Brier vs climatology</text>
+<text x="297.33" y="357" class="m" fill="#047857">cohort BSS 0.708</text>
+</g>
+<g id="node-receipts">
+<rect x="538.67" y="298" width="229.33" height="72" rx="3" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1"/>
+<line x1="541.67" y1="299.5" x2="765" y2="299.5" stroke="rgba(255, 255, 255, 0.9)"/>
+<text x="550.67" y="322" class="d" fill="#0F172A">SHA-256 receipt chain</text>
+<text x="550.67" y="340" class="b" fill="#475569">IndexedDB, strict durability</text>
+<text x="550.67" y="357" class="m" fill="#047857">prev_hash → hash</text>
+</g>
+<text x="32" y="412" class="m" fill="#0F172A">50/50 golden evals · 0.00% secret leak rate · 100% policy compliance · cohort BSS 0.708 (1,170 runs)</text>
+</svg>

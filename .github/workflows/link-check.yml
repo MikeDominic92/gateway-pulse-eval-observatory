@@ -1,0 +1,27 @@
+name: Live demo link check
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo-url:
+    name: Demo URL returns HTTP 200 (logged out)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DEMO_URL: ${{ vars.DEMO_URL }}
+    steps:
+      - name: Skip when DEMO_URL is not configured
+        if: env.DEMO_URL == ''
+        run: echo "::notice::vars.DEMO_URL is not set; skipping the live demo check."
+      - name: Check DEMO_URL
+        if: env.DEMO_URL != ''
+        run: |
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -L --max-time 30 --retry 2 --retry-delay 5 "$DEMO_URL")
+          echo "HTTP $code from the live demo"
+          test "$code" = "200"

@@ -1,6 +1,6 @@
-// Deterministic in-browser mock engine (Standalone Preview mode).
-// Implements every endpoint of the shared API contract with identical shapes so the
-// UI is 100% interactive without a backend.
+// Deterministic in-browser engine (browser-standalone mode).
+// Implements every endpoint of the FastAPI contract with identical shapes so the UI runs
+// fully without a backend. The whole store can be snapshotted into IndexedDB and restored.
 import type {
   ApproveRequest,
   ApproveResponse,
@@ -54,6 +54,7 @@ import {
 } from "./seed";
 import { brierReference, brierScore, brierSkill, mulberry32, percentile, round, wilson } from "./stats";
 import { GENESIS_HASH, sha256Hex, sha256Sync, type HashEngine } from "./sha256";
+import claims from "../../../claims.json";
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -80,9 +81,9 @@ const PROVIDER_ROLE: Record<ProviderId, ProviderRow["role"]> = {
   "provider-gamma": "low_cost",
 };
 const PROVIDER_DISPLAY: Record<ProviderId, string> = {
-  "provider-alpha": "Provider Alpha (Primary)",
-  "provider-beta": "Provider Beta (Fallback)",
-  "provider-gamma": "Provider Gamma (Low-Cost)",
+  "provider-alpha": "α Alpha (primary)",
+  "provider-beta": "β Beta (failover)",
+  "provider-gamma": "γ Gamma (low cost)",
 };
 
 function triggerReason(t: Trace): string {
@@ -569,7 +570,10 @@ function repro(req: ReproRequest): ReproResponse {
     "    status, ttft, frames = probe(name)",
     '    print(f"{name}: HTTP {status} ttft_ms={ttft} frames={frames}")',
   ].join("\n");
-  const secrets = Object.values(raw)
+  // Only values that were actually secret (secret header names or secret-shaped values) count.
+  const secrets = Object.entries(raw)
+    .filter(([k, v]) => SECRET_HEADER.test(k) || new RegExp(SECRET_VALUE.source, "i").test(v))
+    .map(([, v]) => v)
     .flatMap((v) => [v, ...(v.match(/(?:Bearer\s+)?([A-Za-z0-9._~+/=-]{6,})/g) ?? [])])
     .map((s) => s.replace(/^Bearer\s+/i, ""))
     .filter((s) => s.length >= 6 && /\d|sk-|token|key/i.test(s));
@@ -646,25 +650,26 @@ function calibration(p: ProfileId): CalibrationResponse {
   };
 }
 
+const m = claims.metrics;
 const EVALS: EvalsResponse = {
-  suite_name: "GatewayPulse 50-Case Golden Eval Suite",
-  total_cases: 50,
-  passed_cases: 50,
-  overall_pass: true,
-  generated_at: "2026-12-09T16:45:00Z",
+  suite_name: claims.eval_suite.name,
+  total_cases: claims.eval_suite.total_cases,
+  passed_cases: claims.eval_suite.passed_cases,
+  overall_pass: claims.eval_suite.overall_pass,
+  generated_at: "2026-12-07T00:00:00Z",
   metrics: {
-    fault_attribution_accuracy: 1.0,
-    failover_policy_compliance: 1.0,
-    calibration_math_error: 0.0,
-    secret_header_leak_rate: 0.0,
-    brier_skill_score: 0.742,
-    overall_wilson_ci_95: { low: 0.9287, high: 1.0, n: 50, k: 50 },
+    fault_attribution_accuracy: m.fault_attribution_accuracy,
+    failover_policy_compliance: m.failover_policy_compliance,
+    calibration_math_error: m.calibration_math_error,
+    secret_header_leak_rate: m.secret_header_leak_rate,
+    brier_skill_score: m.eval_brier_skill_score,
+    overall_wilson_ci_95: { low: m.overall_wilson_ci_95.low, high: m.overall_wilson_ci_95.high, n: claims.eval_suite.total_cases, k: claims.eval_suite.passed_cases },
   },
   thresholds: {
-    fault_attribution_accuracy: { op: ">=", target: 0.96, actual: 1.0, pass: true },
-    failover_policy_compliance: { op: "==", target: 1.0, actual: 1.0, pass: true },
-    calibration_math_error: { op: "<", target: 0.001, actual: 0.0, pass: true },
-    secret_header_leak_rate: { op: "==", target: 0.0, actual: 0.0, pass: true },
+    fault_attribution_accuracy: { op: ">=", target: 0.96, actual: m.fault_attribution_accuracy, pass: m.fault_attribution_accuracy >= 0.96 },
+    failover_policy_compliance: { op: "==", target: 1.0, actual: m.failover_policy_compliance, pass: m.failover_policy_compliance === 1 },
+    calibration_math_error: { op: "<", target: 0.001, actual: m.calibration_math_error, pass: m.calibration_math_error < 0.001 },
+    secret_header_leak_rate: { op: "==", target: 0.0, actual: m.secret_header_leak_rate, pass: m.secret_header_leak_rate === 0 },
   },
   categories: [
     { name: "3-Way Fault Isolation", passed: 15, total: 15, wilson_low: 0.7961, wilson_high: 1.0 },
@@ -701,11 +706,15 @@ function simulate(req: SimulateRequest): SimulateResponse {
   const rng = mulberry32(SEED + n * 131 + p.length);
   const pid = req.target_provider;
   const ps = shape.providers[pid];
+  // Failover goes to the first lane whose breaker is not already open (preferred lane first).
+  const circuits = Object.fromEntries(providerRows(p).map((r) => [r.provider_id, r.circuit_state])) as Record<ProviderId, CircuitState>;
+  const preferred = fallbackFor(pid);
+  const healthyLane = [preferred, ...PROVIDER_IDS.filter((x) => x !== pid && x !== preferred)].find((x) => circuits[x] !== "open") ?? preferred;
   const fallback: ProviderId | null =
     req.scenario === "runaway_retry_cost_guard" && req.enforce_cost_guard
       ? "provider-gamma" === pid ? "provider-alpha" : "provider-gamma"
       : spec.failover
-        ? fallbackFor(pid)
+        ? healthyLane
         : null;
   const now = Date.now();
   const mkTrace = (suffix: string, offset: number): Trace => {
@@ -928,4 +937,33 @@ export async function mockRequest(method: string, path: string, body?: unknown):
 
 export function mockHashEngine(): HashEngine {
   return store.hashEngine;
+}
+
+/** Serializable copy of the full engine store (traces, circuits, alerts, receipts). */
+export function snapshotEngine(): unknown {
+  return clone(store);
+}
+
+/** Restore a snapshot produced by snapshotEngine(). Returns false (and keeps the seed) when invalid. */
+export function restoreEngine(data: unknown): boolean {
+  if (!data || typeof data !== "object") return false;
+  const d = data as Partial<Store>;
+  if (!d.profiles || !Array.isArray(d.receipts)) return false;
+  for (const p of PROFILE_IDS) {
+    const st = (d.profiles as Record<string, Partial<ProfileState>>)[p];
+    if (!st || !Array.isArray(st.traces) || !Array.isArray(st.failovers) || !Array.isArray(st.alerts) || !Array.isArray(st.outages) || !Array.isArray(st.policies)) return false;
+    if (typeof st.simCounter !== "number" || typeof st.costGuardStatus !== "string" || !st.circuitOverride || typeof st.circuitOverride !== "object") return false;
+  }
+  if (!d.receipts.every((r) => r && typeof r.receipt_hash === "string" && typeof r.seq === "number")) return false;
+  store = clone({ profiles: d.profiles as Store["profiles"], receipts: d.receipts as Receipt[], hashEngine: d.hashEngine === "webcrypto" ? "webcrypto" : "sync-fallback" });
+  return true;
+}
+
+export function resetEngine(): void {
+  store = buildStore();
+}
+
+/** Total simulations run across profiles (used to show persisted state on reload). */
+export function simulationCount(): number {
+  return PROFILE_IDS.reduce((a, p) => a + store.profiles[p].simCounter, 0);
 }

@@ -1,270 +1,261 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Popover } from "@base-ui/react/popover";
-import { Tabs } from "@base-ui/react/tabs";
-import { ChevronDown, ClipboardCheck, FlaskConical, Moon, RotateCcw, Sun, Timer } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useApp, type TabId } from "../state/AppState";
-import { Button, UiSelect, cx } from "./ui";
-import { useToast } from "./Toast";
-import { GuidedTour } from "./GuidedTour";
+import { PROFILES } from "../lib/seed";
+import { GLYPH } from "../lib/telemetry";
+import type { ProfileId, ProviderId } from "../lib/types";
 import { EvalDrawer } from "./EvalDrawer";
-import { shortHash } from "../lib/format";
-import type { ProfileId } from "../lib/types";
 
-export function Emblem({ size = 28 }: { size?: number }) {
+export const MODES: Array<{ id: TabId; label: string }> = [
+  { id: "matrix", label: "Telemetry Matrix" },
+  { id: "traces", label: "Attempt Waterfall" },
+  { id: "calibration", label: "Wilson & BSS Lab" },
+  { id: "repro", label: "Repro & Supply-Chain" },
+];
+
+/** Bespoke oscilloscope trace mark: graticule frame, one phosphor sweep with a fault spike. */
+export function TraceMark({ size = 22 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" className="shrink-0">
-      <rect x="0.5" y="0.5" width="27" height="27" rx="4" style={{ fill: "var(--gp-action-bg)" }} />
-      <path
-        d="M4.5 15.2h4.3l2.2-6.2 3.7 10.8 2.4-6h6.4"
-        fill="none"
-        strokeWidth="2.1"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
-        style={{ stroke: "var(--ink-on-accent)" }}
-      />
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="1" y="1" width="22" height="22" rx="3" fill="none" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.2" />
+      <path d="M1 12h22M12 1v22" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1" />
+      <path d="M3 14.5h4.2l1.6-3.4 1.8 6.4 2.6-12 2.2 9h5.6" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-export const VIEW_TABS: Array<{ id: TabId; label: string; short: string }> = [
-  { id: "matrix", label: "Provider Health", short: "Health" },
-  { id: "traces", label: "Outage & Stream Check", short: "Outage" },
-  { id: "calibration", label: "Accuracy & Cost", short: "Scores" },
-  { id: "repro", label: "Fix & Status Desk", short: "Fixes" },
-  { id: "architecture", label: "How It Works", short: "How" },
-];
-
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-export const RUN_SHORTCUT = IS_MAC ? "⌘ Enter" : "Ctrl Enter";
-
-/** Runtime marker inside the Lab trigger: a square status mark plus screen-reader text (never color alone). */
-function RuntimeMark() {
-  const { mode } = useApp();
-  const live = mode === "live";
-  const label = live ? "Live API" : mode === "probing" ? "Connecting" : "Standalone Preview";
+function SunIcon() {
   return (
-    <span data-testid="runtime-badge" data-mode={mode} title={label} className="inline-flex items-center">
-      <span
-        aria-hidden="true"
-        className={cx("size-1.5 rounded-[1px]", live ? "bg-pass" : mode === "probing" ? "bg-ink-3" : "bg-accent")}
-      />
-      <span className="sr-only">{label}</span>
-    </span>
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
   );
 }
 
-function LabRow({
-  icon,
-  title,
-  detail,
-  aside,
-  onClick,
-  testId,
-  disabled,
-}: {
-  icon: ReactNode;
-  title: string;
-  detail: string;
-  aside?: ReactNode;
-  onClick: () => void;
-  testId: string;
-  disabled?: boolean;
-}) {
+function MoonIcon() {
   return (
-    <button
-      type="button"
-      data-testid={testId}
-      onClick={onClick}
-      disabled={disabled}
-      className="gp-press grid min-h-11 w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[2px] px-3 py-2 text-left hover:bg-inset disabled:cursor-wait"
-    >
-      <span className="text-accent-ink">{icon}</span>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold text-ink">{title}</span>
-        <span className="block text-xs text-ink-3">{detail}</span>
-      </span>
-      {aside ? <span className="gp-readout text-xs text-ink-2">{aside}</span> : null}
-    </button>
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
   );
 }
 
-function LabMenu() {
-  const { evals, chain, mode, resetDemo } = useApp();
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [evalOpen, setEvalOpen] = useState(false);
-  const [tourOpen, setTourOpen] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const runtime = mode === "live" ? "Live API" : mode === "probing" ? "Connecting" : "Standalone Preview";
-
-  return (
-    <>
-      <Popover.Root open={open} onOpenChange={(o) => setOpen(o)}>
-        <Popover.Trigger
-          ref={triggerRef}
-          data-testid="lab-open"
-          className="gp-press inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-m border border-control bg-card px-3 text-sm font-semibold text-ink hover:bg-inset data-[popup-open]:bg-inset lg:min-h-9"
-        >
-          <FlaskConical size={16} aria-hidden="true" className="text-accent-ink" />
-          <span className="sm:hidden">Lab</span>
-          <span className="hidden sm:inline">Lab &amp; Evals</span>
-          <RuntimeMark />
-          <ChevronDown size={14} aria-hidden="true" className="hidden text-ink-3 sm:block" />
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Positioner sideOffset={6} align="end" collisionPadding={12} className="z-50">
-            <Popover.Popup
-              data-testid="lab-popover"
-              className="gp-pop w-[min(22rem,calc(100vw-1.5rem))] origin-[var(--transform-origin)] surface-glass rounded-l border text-ink outline-none focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <div className="border-b border-line px-3.5 py-2.5">
-                <Popover.Title className="font-head text-sm font-semibold">Lab &amp; Evals</Popover.Title>
-                <Popover.Description className="text-xs text-ink-3">Eval gate, walkthrough and workspace controls.</Popover.Description>
-              </div>
-              <div className="grid gap-0.5 p-1">
-                <LabRow
-                  testId="eval-drawer-open"
-                  icon={<ClipboardCheck size={16} aria-hidden="true" />}
-                  title="Eval Suite"
-                  detail="Golden cases, thresholds, receipt chain"
-                  aside={
-                    evals ? (
-                      <span className={evals.overall_pass ? "text-pass" : "text-block"}>
-                        {evals.passed_cases}/{evals.total_cases}
-                      </span>
-                    ) : null
-                  }
-                  onClick={() => {
-                    setOpen(false);
-                    setEvalOpen(true);
-                  }}
-                />
-                <LabRow
-                  testId="tour-open"
-                  icon={<Timer size={16} aria-hidden="true" />}
-                  title="90s Guided Tour"
-                  detail="Four timed beats across every view"
-                  onClick={() => {
-                    setOpen(false);
-                    setTourOpen(true);
-                  }}
-                />
-                <LabRow
-                  testId="reset-demo"
-                  icon={<RotateCcw size={16} aria-hidden="true" className={resetting ? "animate-spin motion-reduce:animate-none" : undefined} />}
-                  title={resetting ? "Resetting workspace" : "Reset Workspace"}
-                  detail="Restore seeded data, clear simulations and signatures"
-                  disabled={resetting}
-                  onClick={async () => {
-                    setResetting(true);
-                    try {
-                      await resetDemo();
-                      toast.push("Workspace reset to deterministic seed 20261207", "pass");
-                      setOpen(false);
-                    } finally {
-                      setResetting(false);
-                    }
-                  }}
-                />
-              </div>
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-t border-line px-3.5 py-2.5 text-xs">
-                <dt className="text-ink-3">Runtime</dt>
-                <dd className="text-right font-medium text-ink" data-testid="runtime-status">
-                  {runtime}
-                </dd>
-                <dt className="text-ink-3">Seed</dt>
-                <dd className="gp-readout text-right text-ink">20261207</dd>
-                <dt className="text-ink-3">Data</dt>
-                <dd className="text-right text-ink">Synthetic, RFC 2606 domains</dd>
-                <dt className="text-ink-3">External sends</dt>
-                <dd className="text-right text-ink">Blocked by design</dd>
-                <dt className="text-ink-3">Receipt chain</dt>
-                <dd className={cx("gp-readout truncate text-right", chain && !chain.verified ? "text-block" : "text-ink")}>
-                  {chain ? `${chain.verified ? "verified" : "broken"} · ${shortHash(chain.head_hash, 6)}` : "checking"}
-                </dd>
-              </dl>
-              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line px-3.5 py-2 text-xs text-ink-3">
-                <span>
-                  <kbd className="gp-kbd">{RUN_SHORTCUT}</kbd> run fault
-                </span>
-                <span>
-                  <kbd className="gp-kbd">Esc</kbd> close
-                </span>
-              </p>
-            </Popover.Popup>
-          </Popover.Positioner>
-        </Popover.Portal>
-      </Popover.Root>
-      <EvalDrawer open={evalOpen} onOpenChange={setEvalOpen} returnFocus={triggerRef} />
-      <GuidedTour open={tourOpen} onOpenChange={setTourOpen} returnFocus={triggerRef} />
-    </>
-  );
-}
-
-function ThemeToggle() {
-  const { theme, setTheme } = useApp();
-  const dark = theme === "dark";
-  return (
-    <Button
-      compact
-      variant="secondary"
-      className="w-11 shrink-0 px-0 lg:min-h-9"
-      data-testid="theme-toggle"
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      aria-pressed={!dark}
-      title={dark ? "Light mode" : "Dark mode"}
-      onClick={() => setTheme(dark ? "light" : "dark")}
-      icon={dark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
-    />
-  );
-}
+const CIRCUIT_COPY = { closed: "closed", half_open: "half-open", open: "open" } as const;
 
 export function TopBar() {
-  const { profiles, profile, setProfile } = useApp();
+  const { data, profile, setProfile, tab, setTab, theme, setTheme, runPrimary, simBusy, resetDemo, exportState, importState } = useApp();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [evalsOpen, setEvalsOpen] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const first = menuRef.current?.querySelector<HTMLElement>("[role='menuitem']");
+    first?.focus();
+    const onDoc = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node) && !menuBtn.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [menuOpen]);
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    menuBtn.current?.focus();
+  };
+
+  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menuRef.current?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? [])];
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeMenu();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      items[(i + 1) % items.length]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      items[(i - 1 + items.length) % items.length]?.focus();
+    } else if (e.key === "Tab") {
+      setMenuOpen(false);
+    }
+  };
+
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    const n = MODES.length;
+    const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : (idx + (e.key === "ArrowRight" ? 1 : -1) + n) % n;
+    setTab(MODES[next].id);
+    tabRefs.current[next]?.focus();
+  };
+
+  const providers = data?.matrix.providers ?? [];
+  const circuit = (id: ProviderId) => providers.find((p) => p.provider_id === id)?.circuit_state ?? "closed";
+  const activeIdx = MODES.findIndex((m) => m.id === tab);
+
   return (
-    <header className="surface-chrome relative z-40 sm:sticky sm:top-0" data-testid="top-bar">
-      <div className="mx-auto max-w-[1440px] px-3 sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2 pb-2 lg:pb-1.5">
-          <div className="order-1 flex min-w-0 items-center gap-2">
-            <Emblem />
-            <span className="font-head text-base font-semibold tracking-tight whitespace-nowrap text-ink">GatewayPulse</span>
-          </div>
-          <span aria-hidden="true" className="order-2 hidden h-5 w-px bg-line sm:block" />
-          <UiSelect<ProfileId>
-            label="Scenario profile"
-            hideLabel
-            testId="profile-switcher"
-            className="order-4 w-full sm:order-3 sm:w-60"
-            triggerClassName="lg:min-h-9"
-            value={profile}
-            onChange={setProfile}
-            options={profiles.map((p) => ({ value: p.id, label: p.short_label, hint: p.domain_archetype }))}
-          />
-          <div className="order-3 ml-auto flex items-center gap-2 sm:order-4" data-testid="header-utilities">
-            <LabMenu />
-            <ThemeToggle />
-          </div>
-        </div>
-        <div className="flex items-end justify-between gap-4">
-          <Tabs.List aria-label="Workspace views" className="relative -mb-px flex w-full min-w-0 lg:w-auto">
-            {VIEW_TABS.map((t) => (
-              <Tabs.Tab
-                key={t.id}
-                value={t.id}
-                data-testid={`tab-${t.id}`}
-                className="gp-press relative inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center border-b-2 border-transparent px-1 text-[0.8125rem] font-medium whitespace-nowrap text-ink-2 hover:text-ink data-[active]:border-accent data-[active]:font-semibold data-[active]:text-ink lg:min-h-10 lg:flex-none lg:px-3 lg:text-sm"
-              >
-                <span className="lg:hidden">{t.short}</span>
-                <span className="hidden lg:inline">{t.label}</span>
-              </Tabs.Tab>
-            ))}
-          </Tabs.List>
-          <p className="hidden shrink-0 pb-2.5 text-xs text-ink-3 xl:block">
-            <kbd className="gp-kbd">{RUN_SHORTCUT}</kbd> runs the active fault
-          </p>
-        </div>
+    <header className="bezel" data-testid="bezel">
+      <div className="bezel-brand brand">
+        <TraceMark />
+        <span className="brand-title">GatewayPulse</span>
       </div>
+      <div className="bezel-ctx">
+        <div className="circuits" aria-label="Provider circuit breakers" role="group" data-testid="circuits">
+          {(["provider-alpha", "provider-beta", "provider-gamma"] as const).map((id) => (
+            <span key={id} data-testid={`circuit-${id}`} data-state={circuit(id)} title={`${GLYPH[id]} breaker ${CIRCUIT_COPY[circuit(id)]}`}>
+              <i className="lamp" data-state={circuit(id)} aria-hidden="true" />
+              <span aria-hidden="true">{GLYPH[id]}</span>
+              <span className="sr-only">
+                {id.replace("provider-", "")} breaker {CIRCUIT_COPY[circuit(id)]}
+              </span>
+            </span>
+          ))}
+        </div>
+        <label className="profile">
+          <span className="sr-only">Scenario profile</span>
+          <span className="select-wrap">
+            <select className="select" value={profile} onChange={(e) => setProfile(e.target.value as ProfileId)} data-testid="profile-select">
+              {PROFILES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.short_label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+      </div>
+      <div className="modes" role="tablist" aria-label="Observatory mode">
+        {MODES.map((m, i) => (
+          <button
+            key={m.id}
+            ref={(el) => {
+              tabRefs.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`mode-${m.id}`}
+            className="mode"
+            aria-selected={tab === m.id}
+            aria-controls="mode-panel"
+            tabIndex={tab === m.id || (activeIdx === -1 && i === 0) ? 0 : -1}
+            onClick={() => setTab(m.id)}
+            onKeyDown={(e) => onTabKey(e, i)}
+            data-testid={`mode-${m.id}`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <div className="bezel-act">
+        <button
+          type="button"
+          className="btn btn-primary bezel-primary"
+          onClick={() => void runPrimary()}
+          disabled={simBusy}
+          aria-keyshortcuts="Control+Enter"
+          data-testid="primary-action"
+        >
+          Simulate 429 Failover <span className="kbd">(Ctrl+Enter)</span>
+        </button>
+        <div className="popover-wrap bezel-util">
+          <button
+            ref={menuBtn}
+            type="button"
+            className="btn"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-controls="lab-menu"
+            onClick={() => setMenuOpen((o) => !o)}
+            data-testid="utility-trigger"
+          >
+            Lab &amp; Evals
+          </button>
+          {menuOpen && (
+            <div ref={menuRef} id="lab-menu" className="popover" role="menu" aria-label="Lab and evals" onKeyDown={onMenuKey} data-testid="utility-menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setTab("architecture");
+                  closeMenu();
+                }}
+              >
+                Architecture &amp; Proof
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setEvalsOpen(true);
+                }}
+              >
+                50/50 Golden Evals
+              </button>
+              <hr aria-hidden="true" />
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="reset-demo"
+                onClick={() => {
+                  closeMenu();
+                  void resetDemo();
+                }}
+              >
+                Reset Demo
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="export-state"
+                onClick={() => {
+                  closeMenu();
+                  exportState();
+                }}
+              >
+                Export State JSON
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="import-state"
+                onClick={() => {
+                  setMenuOpen(false);
+                  fileRef.current?.click();
+                }}
+              >
+                Import State JSON
+              </button>
+            </div>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            data-testid="import-file"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importState(f);
+              e.target.value = "";
+            }}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn-icon bezel-theme"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          aria-label={theme === "dark" ? "Switch to light daylight bench" : "Switch to dark bench"}
+          data-testid="theme-toggle"
+        >
+          {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+        </button>
+      </div>
+      <EvalDrawer open={evalsOpen} onClose={() => setEvalsOpen(false)} />
     </header>
   );
 }

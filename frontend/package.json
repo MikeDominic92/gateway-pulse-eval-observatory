@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "GatewayPulse frontend: Multi-Provider LLM Telemetry, SSE Failover & Statistical Eval Observatory",
+  "description": "GatewayPulse frontend: multi-provider LLM telemetry, SSE failover and statistical eval observatory",
   "license": "MIT",
   "scripts": {
     "dev": "vite",
@@ -12,23 +12,20 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
-    "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@fontsource-variable/space-grotesk": "^5.3.1",
-    "lucide-react": "^1.89.0",
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/public-sans": "5.3.1",
+    "@fontsource-variable/roboto-mono": "5.3.1",
+    "eventsource-parser": "4.1.3",
+    "idb": "8.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "playwright": "^1.65.2",
-    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "8.4.2"
   },
   "engines": {
     "node": ">=22.12"

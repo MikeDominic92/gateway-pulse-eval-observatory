@@ -1,0 +1,13 @@
+# Root build context is used by the web image only (the api image builds from ./backend).
+.git
+**/node_modules
+**/__pycache__
+.venv
+venv
+frontend/dist
+e2e
+docs
+evals/results
+*.db
+.env
+.env.*

@@ -1,335 +1,236 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, ScanSearch, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useApp } from "../state/AppState";
 import { api } from "../lib/api";
-import { computeSseMetrics } from "../lib/mockApi";
-import { useToast } from "../components/Toast";
-import { Button, Card, CardHeader, EmptyState, Pill, UiSelect, cx, type Tone } from "../components/ui";
-import { fmtMs, fmtPct, fmtUsd } from "../lib/format";
-import type { FaultLayer, IsolationVerdict, SseFrame, Trace } from "../lib/types";
-import { LAYER_LABEL } from "./MatrixView";
+import { GLYPH } from "../lib/telemetry";
+import type { FaultLayer, IsolationVerdict, Trace } from "../lib/types";
 
-type Filter = "all" | "faults" | "client" | "gateway" | "upstream_provider" | "sse";
+const LAYER: Record<FaultLayer, string> = { client: "CLIENT", gateway: "GATEWAY", upstream_provider: "UPSTREAM" };
 
-const FILTERS: Array<{ value: Filter; label: string }> = [
-  { value: "all", label: "All traces" },
-  { value: "faults", label: "Faults only" },
-  { value: "sse", label: "SSE frames present" },
-  { value: "client", label: "Client layer" },
-  { value: "gateway", label: "Gateway layer" },
-  { value: "upstream_provider", label: "Upstream provider layer" },
-];
-
-const ANOMALY_LABEL: Record<string, string> = {
-  premature_eof: "Premature EOF",
-  malformed_json_delta: "Malformed JSON delta",
-  keepalive_drop: "Keepalive drop",
-  ttft_spike: "TTFT spike",
-};
-
-export function statusTone(status: number): Tone {
-  if (status >= 500) return "block";
-  if (status >= 400) return status === 429 ? "warn" : "block";
-  return "pass";
+interface Span {
+  label: string;
+  detail: string;
+  start: number;
+  dur: number;
+  kind: "ok" | "warn" | "crit" | "neutral";
 }
 
-function TraceList({ traces, selected, onSelect }: { traces: Trace[]; selected: string | null; onSelect: (id: string) => void }) {
-  const [filter, setFilter] = useState<Filter>("all");
-  const shown = useMemo(
-    () =>
-      traces.filter((t) => {
-        if (filter === "all") return true;
-        if (filter === "faults") return t.fault_code !== null;
-        if (filter === "sse") return t.sse_frames.length > 0;
-        return t.fault_layer === filter;
-      }),
-    [traces, filter],
-  );
-  return (
-    <Card aria-labelledby="trace-list-title" className="flex min-w-0 flex-col" data-testid="trace-list">
-      <CardHeader id="trace-list-title" title="Trace Selector" />
-      <div className="border-b border-line p-3">
-        <UiSelect<Filter> label="Filter traces" hideLabel testId="trace-filter" value={filter} onChange={setFilter} options={FILTERS} />
-        <p className="mt-2 text-xs tabular-nums text-ink-3">
-          {shown.length} of {traces.length} traces
-        </p>
-      </div>
-      <ul className="max-h-[26rem] space-y-1 overflow-y-auto p-2 lg:max-h-[46rem]" aria-label="Traces">
-        {shown.map((t) => {
-          const active = t.trace_id === selected;
-          return (
-            <li key={t.trace_id}>
-              <button
-                type="button"
-                data-testid={`trace-item-${t.trace_id}`}
-                aria-pressed={active}
-                onClick={() => onSelect(t.trace_id)}
-                className={cx(
-                  "gp-press flex min-h-11 w-full cursor-pointer flex-col gap-1 rounded-m border px-3 py-2 text-left",
-                  active ? "border-transparent bg-accent-soft" : "border-transparent hover:border-line hover:bg-inset",
-                )}
-              >
-                <span className="flex w-full items-center justify-between gap-2">
-                  <span className="truncate font-code text-[0.8125rem] font-semibold tabular-nums text-ink">{t.trace_id}</span>
-                  <Pill tone={statusTone(t.http_status)}>HTTP {t.http_status}</Pill>
-                </span>
-                <span className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-ink-2">
-                  <span className="tabular-nums">
-                    {t.provider_id}
-                    {t.fallback_provider_id ? ` → ${t.fallback_provider_id}` : ""}
-                  </span>
-                  <span className="tabular-nums text-ink-3">
-                    TTFT {t.ttft_ms ? t.ttft_ms.toFixed(0) : "n/a"} · {t.total_latency_ms.toFixed(0)} ms
-                  </span>
-                </span>
-                {t.fault_code ? (
-                  <span className="flex flex-wrap gap-1">
-                    <Pill tone={t.fault_layer === "client" ? "warn" : "block"} className="max-w-full">
-                      <span className="truncate">{t.fault_code}</span>
-                    </Pill>
-                    {t.sse_frames.length ? <Pill tone="neutral">{t.sse_frames.length} frames</Pill> : null}
-                  </span>
-                ) : t.sse_frames.length ? (
-                  <Pill tone="neutral">{t.sse_frames.length} frames</Pill>
-                ) : null}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
-  );
+function spansFor(t: Trace): { spans: Span[]; total: number; ttftAt: number | null } {
+  const total = Math.max(t.total_latency_ms, 1);
+  const gw = 4 + (t.trace_id.length % 7) + (t.retry_count > 2 ? 3 : 0);
+  const spans: Span[] = [{ label: "client request", detail: `${t.endpoint} · ${t.model_alias}`, start: 0, dur: total, kind: "neutral" }];
+  spans.push({ label: "gateway cost guard", detail: `ceiling ${t.headers_summary["x-cost-ceiling-usd-per-1m"] ?? "policy"} $/1M · retry cap ${t.headers_summary["x-retry-cap"] ?? "2"}`, start: 0, dur: gw, kind: "ok" });
+  const failed = t.http_status >= 400 || t.fault_layer !== null;
+  let ttftAt: number | null = null;
+  if (t.failover_triggered && t.fallback_provider_id) {
+    const a1 = t.http_status === 429 ? Math.min(total * 0.18, 40 + (total % 60)) : total * 0.38;
+    spans.push({ label: `attempt 1 · ${GLYPH[t.provider_id]}`, detail: `HTTP ${t.http_status} · ${t.fault_code ?? "fault"}`, start: gw, dur: a1, kind: "crit" });
+    spans.push({ label: "breaker decision", detail: t.http_status === 429 ? `Retry-After ${t.headers_summary["retry-after"] ?? "4"} s · open ${GLYPH[t.provider_id]}` : "pre-first-token check passed", start: gw + a1, dur: 2, kind: "warn" });
+    const s2 = gw + a1 + 2;
+    spans.push({ label: `failover attempt 2 · ${GLYPH[t.fallback_provider_id]}`, detail: "HTTP 200 · stream completed", start: s2, dur: Math.max(1, total - s2), kind: "ok" });
+    ttftAt = Math.min(total, s2 + Math.max(20, t.ttft_ms * 0.4));
+  } else {
+    spans.push({
+      label: `attempt 1 · ${GLYPH[t.provider_id]}`,
+      detail: `HTTP ${t.http_status}${t.fault_code ? ` · ${t.fault_code}` : ""}${t.retry_count ? ` · ${t.retry_count} retries` : ""}`,
+      start: gw,
+      dur: Math.max(1, total - gw),
+      kind: failed ? (t.fault_layer === "client" ? "warn" : "crit") : "ok",
+    });
+    ttftAt = t.ttft_ms > 0 ? Math.min(total, gw + t.ttft_ms) : null;
+  }
+  return { spans, total, ttftAt };
 }
 
-function FrameRow({ f, maxGap }: { f: SseFrame; maxGap: number }) {
-  const tone: Tone = f.status === "error" ? "block" : f.status === "warn" ? "warn" : "pass";
-  const width = Math.max(2, Math.min(100, (Math.log10(1 + f.inter_token_ms) / Math.log10(1 + maxGap)) * 100));
+function VerdictGrid({ v }: { v: IsolationVerdict }) {
   return (
-    <li
-      className={cx("rounded-m border px-3 py-2", f.anomaly ? "border-block bg-block-bg" : "border-line bg-card")}
-      data-testid="sse-frame"
-      data-anomaly={f.anomaly ?? ""}
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-code text-xs tabular-nums">
-        <span className={cx("font-semibold", f.anomaly ? "text-block" : "text-ink")}>#{String(f.seq).padStart(2, "0")}</span>
-        <span className={f.anomaly ? "text-ink" : "text-ink-2"}>+{f.offset_ms.toFixed(1)} ms</span>
-        <span className="flex min-w-32 flex-1 items-center gap-2">
-          <span className="h-1.5 flex-1 rounded-full bg-inset">
-            <span
-              className={cx("block h-full rounded-full", f.anomaly ? "bg-block" : f.inter_token_ms > 400 ? "bg-warn" : "bg-action")}
-              style={{ width: `${width.toFixed(1)}%` }}
-            />
-          </span>
-          <span className={f.anomaly ? "text-ink" : "text-ink-2"}>Δ {f.inter_token_ms.toFixed(1)}</span>
-        </span>
-        <Pill tone={tone}>{f.event_type}</Pill>
-        {f.anomaly ? (
-          <Pill tone="block" dot className="font-ui">
-            {ANOMALY_LABEL[f.anomaly] ?? f.anomaly}
-          </Pill>
-        ) : null}
-      </div>
-      <p className={cx("mt-1 break-all font-code text-xs", f.anomaly ? "text-ink" : "text-ink-2")}>{f.payload_excerpt}</p>
-    </li>
-  );
-}
-
-function FrameStream({ trace }: { trace: Trace }) {
-  const m = computeSseMetrics(trace.sse_frames, trace.ttft_ms);
-  const maxGap = Math.max(...trace.sse_frames.map((f) => f.inter_token_ms), 50);
-  return (
-    <Card aria-labelledby="sse-title" data-testid="sse-viewer">
-      <CardHeader
-        id="sse-title"
-        eyebrow={`${trace.endpoint} · ${trace.model_alias}`}
-        title="Live SSE Frame Stream"
-        description="Frame sequence, offsets, inter-token deltas and semantic anomaly markers."
-        actions={<Pill tone={statusTone(trace.http_status)}>HTTP {trace.http_status}</Pill>}
-      />
-      <dl className="grid grid-cols-2 gap-px border-b border-line bg-line sm:grid-cols-3 xl:grid-cols-6">
-        {[
-          ["Data frames", String(m.frame_count)],
-          ["TTFT", fmtMs(m.ttft_ms)],
-          ["Avg inter-token", fmtMs(m.avg_inter_token_ms)],
-          ["Max inter-token", fmtMs(m.max_inter_token_ms)],
-          ["Premature EOF", m.premature_eof ? "Yes" : "No"],
-          ["Malformed JSON", String(m.malformed_json_frames)],
-        ].map(([k, v]) => (
-          <div key={k} className="bg-card px-3 py-2">
-            <dt className="gp-label">{k}</dt>
-            <dd
-              className={cx(
-                "text-sm font-semibold tabular-nums",
-                (k === "Premature EOF" && v === "Yes") || (k === "Malformed JSON" && v !== "0") ? "text-block" : "text-ink",
-              )}
-            >
-              {v}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="p-3 sm:p-4">
-        {trace.sse_frames.length ? (
-          <ol className="space-y-1.5" aria-label={`SSE frames for ${trace.trace_id}`}>
-            {trace.sse_frames.map((f) => (
-              <FrameRow key={f.seq} f={f} maxGap={maxGap} />
-            ))}
-          </ol>
-        ) : (
-          <EmptyState>
-            No SSE frames captured for this trace (HTTP {trace.http_status} returned before streaming began).
-          </EmptyState>
-        )}
-        <dl className="mt-3 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
-          {Object.entries(trace.headers_summary).map(([k, v]) => (
-            <div key={k} className="flex min-w-0 justify-between gap-2 border-b border-line py-1">
-              <dt className="font-code text-ink-3">{k}</dt>
-              <dd className="min-w-0 truncate text-right font-code tabular-nums text-ink">{v}</dd>
-            </div>
-          ))}
-          <div className="flex justify-between gap-2 border-b border-line py-1">
-            <dt className="font-code text-ink-3">tokens (prompt / completion)</dt>
-            <dd className="font-code tabular-nums text-ink">
-              {trace.prompt_tokens} / {trace.completion_tokens}
-            </dd>
-          </div>
-          <div className="flex justify-between gap-2 border-b border-line py-1">
-            <dt className="font-code text-ink-3">cost · retries</dt>
-            <dd className="font-code tabular-nums text-ink">
-              {fmtUsd(trace.cost_usd, 5)} · {trace.retry_count}
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </Card>
-  );
-}
-
-const LAYER_ORDER: FaultLayer[] = ["client", "gateway", "upstream_provider"];
-
-function Isolator({ trace, preset }: { trace: Trace; preset: IsolationVerdict | null }) {
-  const { setSelectedTraceId, setTab } = useApp();
-  const toast = useToast();
-  const [verdict, setVerdict] = useState<IsolationVerdict | null>(preset);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    setVerdict(preset);
-  }, [trace.trace_id, preset]);
-
-  const noFault = verdict ? verdict.evidence.every((e) => e.status === "cleared") : false;
-
-  return (
-    <Card aria-labelledby="iso-title" data-testid="isolator">
-      <CardHeader
-        id="iso-title"
-        title="3-Way Fault Isolator"
-        description="Client vs Gateway vs Upstream Provider with evidence trail and confidence."
-        actions={
-          <Button
-            variant="primary"
-            data-testid="isolate-btn"
-            disabled={busy}
-            icon={<ScanSearch size={16} aria-hidden="true" />}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                const v = await api.isolate(trace.trace_id);
-                setVerdict(v);
-                toast.push(`Isolated ${trace.trace_id}: ${LAYER_LABEL[v.verdict]} (${fmtPct(v.confidence, 0)})`, "pass");
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            Isolate 3-Way Fault
-          </Button>
-        }
-      />
-      <div className="p-4" aria-live="polite">
-        {verdict ? (
-          <div className="space-y-4" data-testid="isolation-result" data-verdict={verdict.verdict}>
-            <div className={cx("rounded-m border px-4 py-3", noFault ? "border-line bg-pass-bg" : "border-line bg-block-bg")}>
-              <p className={cx("text-sm font-semibold", noFault ? "text-pass" : "text-block")}>
-                {noFault ? "All layers cleared" : `Verdict: ${LAYER_LABEL[verdict.verdict]} fault`} ·{" "}
-                <span className="tabular-nums">{fmtPct(verdict.confidence, 0)} confidence</span>
-              </p>
-              <p className="mt-1 text-sm text-ink">{verdict.summary}</p>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              {LAYER_ORDER.map((layer) => {
-                const ev = verdict.evidence.find((e) => e.layer === layer);
-                const fault = ev?.status === "fault";
-                return (
-                  <article
-                    key={layer}
-                    data-testid={`isolator-card-${layer}`}
-                    data-status={fault ? "fault" : "cleared"}
-                    className={cx("flex flex-col gap-2 rounded-m border p-3", fault ? "border-block bg-card" : "border-line bg-card")}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-ink">{LAYER_LABEL[layer]}</h3>
-                      <Pill tone={fault ? "block" : "pass"} dot>
-                        {fault ? "FAULT" : "CLEARED"}
-                      </Pill>
-                    </div>
-                    {fault ? (
-                      <p className="flex items-center gap-1.5 text-xs font-semibold tabular-nums text-block">
-                        <ShieldAlert size={14} aria-hidden="true" /> {verdict.fault_code} · {fmtPct(verdict.confidence, 0)}
-                      </p>
-                    ) : (
-                      <p className="flex items-center gap-1.5 text-xs font-semibold text-pass">
-                        <CheckCircle2 size={14} aria-hidden="true" /> within policy
-                      </p>
-                    )}
-                    <p className="text-sm text-ink-2">{ev?.detail}</p>
-                  </article>
-                );
-              })}
-            </div>
-            <div className="rounded-m border border-line bg-inset px-4 py-3">
-              <p className="gp-label">Recommended mitigation</p>
-              <p className="mt-1 text-sm text-ink">{verdict.recommended_action}</p>
-            </div>
-            <Button
-              variant="soft"
-              data-testid="send-to-repro"
-              icon={<ArrowRight size={16} aria-hidden="true" />}
-              onClick={() => {
-                setSelectedTraceId(trace.trace_id);
-                setTab("repro");
-              }}
-            >
-              Send to Repro Exporter
-            </Button>
-          </div>
-        ) : (
-          <div className="flex items-start gap-3 text-sm text-ink-2">
-            <TriangleAlert size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-warn" />
-            <p>
-              Run the isolator to attribute <span className="font-code font-semibold text-ink">{trace.trace_id}</span> to the client,
-              gateway or upstream provider layer.
+    <div className="stack" style={{ gap: 8 }} aria-live="polite">
+      <p>
+        <span className="tag tag-solid-warn" data-testid="isolation-verdict">
+          {LAYER[v.verdict]}
+        </span>{" "}
+        <span className="mono">{v.fault_code}</span> <span className="muted">· confidence {(v.confidence * 100).toFixed(0)}%</span>
+      </p>
+      <p>{v.summary}</p>
+      <div className="verdict">
+        {v.evidence.map((e) => (
+          <div key={e.layer} data-fault={e.status === "fault"}>
+            <p className="mono" style={{ fontWeight: 600 }}>
+              {LAYER[e.layer]} <span className={e.status === "fault" ? "crit" : "muted"}>{e.status}</span>
+            </p>
+            <p className="muted" style={{ fontSize: 12.5 }}>
+              {e.detail}
             </p>
           </div>
-        )}
+        ))}
       </div>
-    </Card>
+      <p>
+        <span className="muted">Next action:</span> {v.recommended_action}
+      </p>
+    </div>
+  );
+}
+
+function LiveIsolator() {
+  const [status, setStatus] = useState("200");
+  const [overhead, setOverhead] = useState("12");
+  const [clientOk, setClientOk] = useState(true);
+  const [eof, setEof] = useState(false);
+  const [v, setV] = useState<IsolationVerdict | null>(null);
+  const sOk = /^\d{3}$/.test(status.trim()) && Number(status) >= 100 && Number(status) <= 599;
+  const oOk = /^\d{1,6}(\.\d+)?$/.test(overhead.trim());
+  const err = !sOk ? "HTTP status must be a 3-digit code between 100 and 599." : !oOk ? "Gateway overhead must be a non-negative number of milliseconds." : null;
+  useEffect(() => {
+    if (err) return;
+    let alive = true;
+    void api
+      .isolateRaw({
+        http_status: Number(status),
+        gateway_overhead_ms: Number(overhead),
+        client_payload_valid: clientOk,
+        provider_id: "provider-beta",
+        sse_frames: eof ? [{ seq: 1, offset_ms: 0, inter_token_ms: 0, event_type: "eof", status: "error", payload_excerpt: "", anomaly: "premature_eof" }] : [],
+      })
+      .then((r) => alive && setV(r));
+    return () => {
+      alive = false;
+    };
+  }, [status, overhead, clientOk, eof, err]);
+  return (
+    <section aria-labelledby="iso-title" className="stack" style={{ gap: 10 }}>
+      <div className="section-head">
+        <h2 id="iso-title">Live 3-way fault isolator</h2>
+        <p>Edit the signals; the verdict recomputes on every keystroke.</p>
+      </div>
+      <div className="row" style={{ alignItems: "flex-end", gap: 12 }}>
+        <label className="field">
+          <span>HTTP status</span>
+          <input className="input mono" style={{ width: 90 }} value={status} onInput={(e) => setStatus(e.currentTarget.value)} onChange={() => undefined} autoComplete="off" spellCheck={false} inputMode="numeric" aria-invalid={!sOk || undefined} data-testid="iso-status" />
+        </label>
+        <label className="field">
+          <span>Gateway overhead ms</span>
+          <input className="input mono" style={{ width: 110 }} value={overhead} onInput={(e) => setOverhead(e.currentTarget.value)} onChange={() => undefined} autoComplete="off" spellCheck={false} inputMode="decimal" aria-invalid={!oOk || undefined} data-testid="iso-overhead" />
+        </label>
+        <button type="button" role="switch" aria-checked={clientOk} className="switch" style={{ width: "auto" }} onClick={() => setClientOk((x) => !x)}>
+          <span className="switch-track" aria-hidden="true" />
+          <span>Client payload valid</span>
+        </button>
+        <button type="button" role="switch" aria-checked={eof} className="switch" style={{ width: "auto" }} onClick={() => setEof((x) => !x)}>
+          <span className="switch-track" aria-hidden="true" />
+          <span>Premature EOF</span>
+        </button>
+      </div>
+      {err ? (
+        <p className="alert" role="alert">
+          <strong>Invalid input.</strong> {err}
+        </p>
+      ) : (
+        v && <VerdictGrid v={v} />
+      )}
+    </section>
   );
 }
 
 export function TracesView() {
-  const { data, selectedTraceId, setSelectedTraceId, lastSimulation } = useApp();
+  const { data, lastSimulation } = useApp();
+  const [q, setQ] = useState("");
+  const [sel, setSel] = useState<string | null>(null);
+  const [verdict, setVerdict] = useState<IsolationVerdict | null>(null);
   const traces = data?.traces.traces ?? [];
-  const selected = traces.find((t) => t.trace_id === selectedTraceId) ?? traces.find((t) => t.sse_frames.length > 0) ?? traces[0];
-  if (!data) return <EmptyState>Loading traces…</EmptyState>;
-  if (!selected) return <EmptyState>No traces recorded for this profile yet.</EmptyState>;
-  const preset = lastSimulation && lastSimulation.trace.trace_id === selected.trace_id ? lastSimulation.isolation_verdict : null;
+  const query = q.trim().toLowerCase().slice(0, 200);
+  const filtered = useMemo(
+    () =>
+      traces
+        .filter((t) => !query || [t.trace_id, t.provider_id, GLYPH[t.provider_id], String(t.http_status), t.fault_code ?? "healthy", t.fault_layer ?? ""].some((f) => f.toLowerCase().includes(query)))
+        .slice(0, 80),
+    [traces, query],
+  );
+  const fallbackPick = lastSimulation?.trace.trace_id ?? traces.find((t) => t.failover_triggered)?.trace_id ?? traces[0]?.trace_id ?? null;
+  const selected = traces.find((t) => t.trace_id === (sel ?? fallbackPick)) ?? null;
+  useEffect(() => {
+    if (!selected) return;
+    let alive = true;
+    void api.isolate(selected.trace_id).then((v) => alive && setVerdict(v));
+    return () => {
+      alive = false;
+    };
+  }, [selected]);
+  const wf = selected ? spansFor(selected) : null;
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-      <TraceList traces={traces} selected={selected.trace_id} onSelect={setSelectedTraceId} />
-      <div className="min-w-0 space-y-4">
-        <FrameStream trace={selected} />
-        <Isolator key={selected.trace_id} trace={selected} preset={preset} />
+    <div>
+      <div className="context">
+        <div className="context-lead">
+          <h1>Attempt waterfall</h1>
+          <p>Every request as the gateway saw it: cost guard, first attempt, breaker decision, and the failover attempt that served the stream.</p>
+        </div>
+        <p className="mono muted">{traces.length} traces in window</p>
+      </div>
+      <div className="traces">
+        <section aria-labelledby="tl-title">
+          <div className="section-head">
+            <h2 id="tl-title">Traces</h2>
+            <p>{filtered.length} shown</p>
+          </div>
+          <label className="field" style={{ width: "100%", marginBottom: 8 }}>
+            <span>Search id, lane, status or fault code</span>
+            <input className="input" type="search" value={q} onInput={(e) => setQ(e.currentTarget.value)} onChange={() => undefined} autoComplete="off" spellCheck={false} data-testid="trace-search" />
+          </label>
+          <div className="trace-list" role="list">
+            {filtered.length === 0 && <p className="muted" style={{ padding: 10 }}>No trace matches “{q.slice(0, 60)}”.</p>}
+            {filtered.map((t) => (
+              <div role="listitem" key={t.trace_id}>
+                <button type="button" className="trace-pick" aria-pressed={selected?.trace_id === t.trace_id} onClick={() => setSel(t.trace_id)}>
+                  <span className="mono">{t.trace_id}</span>
+                  <span className={`mono ${t.http_status >= 400 ? "crit" : ""}`}>{t.http_status}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    {GLYPH[t.provider_id]}
+                    {t.failover_triggered && t.fallback_provider_id ? ` → ${GLYPH[t.fallback_provider_id]}` : ""} · {t.fault_code ?? "healthy"}
+                  </span>
+                  <span className="mono muted">{Math.round(t.total_latency_ms)} ms</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section aria-labelledby="wf-title" className="stack">
+          <div>
+            <div className="section-head">
+              <h2 id="wf-title">{selected ? selected.trace_id : "No trace selected"}</h2>
+              {wf && <p className="mono">total {wf.total.toFixed(0)} ms{wf.ttftAt !== null ? ` · first token ${wf.ttftAt.toFixed(0)} ms` : ""}</p>}
+            </div>
+            {wf && (
+              <div className="wf panel" style={{ padding: 10 }} data-testid="waterfall">
+                {wf.spans.map((s) => (
+                  <div key={s.label} style={{ display: "contents" }}>
+                    <span>
+                      {s.label}
+                      <span className="muted" style={{ display: "block", fontSize: 11.5 }}>
+                        {s.detail}
+                      </span>
+                    </span>
+                    <span className="wf-track" aria-hidden="true">
+                      <span className="wf-span" data-kind={s.kind} style={{ left: `${(s.start / wf.total) * 100}%`, width: `${Math.max(0.4, (s.dur / wf.total) * 100)}%` }} />
+                      {wf.ttftAt !== null && s.label.startsWith(selected?.failover_triggered ? "failover" : "attempt 1") && (
+                        <span style={{ position: "absolute", top: -2, bottom: -2, width: 1, background: "var(--ink)", left: `${(wf.ttftAt / wf.total) * 100}%` }} />
+                      )}
+                    </span>
+                    <span className="mono" style={{ textAlign: "right" }}>
+                      {s.dur.toFixed(0)} ms
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          {verdict && selected && verdict.trace_id === selected.trace_id && (
+            <section aria-labelledby="tv-title">
+              <div className="section-head">
+                <h2 id="tv-title">Fault isolation for this trace</h2>
+              </div>
+              <VerdictGrid v={verdict} />
+            </section>
+          )}
+          <LiveIsolator />
+        </section>
       </div>
     </div>
   );

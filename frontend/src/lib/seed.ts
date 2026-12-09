@@ -18,12 +18,12 @@ export const BASE_TIME = Date.parse("2026-12-07T14:00:00Z");
 export const PROFILES: Profile[] = [
   {
     id: "openrouter-multi-provider",
-    name: "OpenRouter Multi-Provider Router",
-    short_label: "OpenRouter Router",
-    domain_archetype: "LLM Marketplace Router",
-    target_company: "OpenRouter (#10)",
+    name: "Multi-provider router under 429 pressure",
+    short_label: "Multi-provider router",
+    domain_archetype: "Multi-Provider LLM Gateway",
+    target_company: "Multi-Provider LLM Gateway",
     summary:
-      "Multi-provider 429 burst failover, mid-stream SSE EOF tracing, and strict JSON tool-call isolation.",
+      "When the primary provider starts answering 429, the gateway opens its breaker and moves traffic to a healthy lane before the first token, without crossing the cost ceiling.",
     primary_workflow:
       "Upstream 429 burst with circuit-breaker fallback, mid-stream SSE EOF on provider-beta, strict JSON schema tool-call fault.",
     default_fault_scenario: "upstream_429_burst",
@@ -33,12 +33,12 @@ export const PROFILES: Profile[] = [
   },
   {
     id: "deepgram-realtime-voice",
-    name: "Deepgram Real-Time Voice API",
-    short_label: "Deepgram Voice",
-    domain_archetype: "Real-Time Voice AI API",
-    target_company: "Deepgram CSE (#7)",
+    name: "Real-time voice API with an edge TTFT spike",
+    short_label: "Real-time voice API",
+    domain_archetype: "Real-Time Voice AI Platform",
+    target_company: "Real-Time Voice AI Platform",
     summary:
-      "Edge TTFT spike analysis, streaming keepalive drop diagnosis, and audio payload HTTP 400 mismatch isolation.",
+      "One edge region is slow to the first word; the gateway flags the TTFT spike and shifts new sessions to a faster edge while live calls finish.",
     primary_workflow:
       "High TTFT latency spike on edge node, WebSocket/SSE keepalive drop, audio payload HTTP 400 mismatch.",
     default_fault_scenario: "ttft_edge_spike",
@@ -48,12 +48,12 @@ export const PROFILES: Profile[] = [
   },
   {
     id: "talkdesk-agent-eval-gate",
-    name: "Talkdesk Agent Eval Gate",
-    short_label: "Talkdesk Eval Gate",
-    domain_archetype: "Applied AI Contact Center",
-    target_company: "Talkdesk (#16)",
+    name: "Contact-center agent assist behind an eval gate",
+    short_label: "Agent-assist eval gate",
+    domain_archetype: "Contact-Center AI Agent Assist",
+    target_company: "Contact-Center AI Agent Assist",
     summary:
-      "Runaway retry cost guard, silent provider latency drift detection, and calibrated eval release blocking.",
+      "A tool-call retry loop is re-sending prompts and tripling spend; the cost guard caps retries and the eval gate holds the next release until calibration recovers.",
     primary_workflow:
       "Runaway retry loop tripling token spend, silent provider latency drift, calibrated eval release blocker.",
     default_fault_scenario: "runaway_retry_cost_guard",
@@ -67,12 +67,6 @@ export const PROFILE_ABBR: Record<ProfileId, string> = {
   "openrouter-multi-provider": "or",
   "deepgram-realtime-voice": "dg",
   "talkdesk-agent-eval-gate": "td",
-};
-
-export const PROFILE_TARGET_ROLE: Record<ProfileId, string> = {
-  "openrouter-multi-provider": "OpenRouter #10",
-  "deepgram-realtime-voice": "Deepgram CSE #7",
-  "talkdesk-agent-eval-gate": "Talkdesk #16",
 };
 
 export const SCENARIO_LABELS: Record<ScenarioId, string> = {
@@ -95,7 +89,7 @@ interface ProfileShape {
   model: string;
   phrase: string[];
   providers: Record<ProviderId, { base: number; ttft: number; cost: number; region: string; tpm: number }>;
-  /** Seeded fault recipes: code, provider, count. The first entry is the showcase trace (#001). */
+  /** Seeded fault recipes: code, provider, count. The first entry is the showcase trace, number 001. */
   faults: Array<{ code: FaultCode; provider: ProviderId; count: number }>;
 }
 

@@ -1,10 +1,17 @@
-"""Exact statistical eval math: Brier, BSS, Wilson 95% CI, pass@k, percentiles, reliability bins."""
+"""Exact statistical eval math: Brier, BSS, Wilson 95% CI, pass@k, percentiles, reliability bins.
+
+The ``*_kahan`` helpers use compensated (Kahan) summation so long cohorts such as the
+1,170-run reference cohort in ``golden/reference_cohort.json`` reproduce the same digits
+as the browser lab, which sums in the same order with the same compensation.
+"""
 from __future__ import annotations
 
 import math
-from typing import Any, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 Z_95 = 1.959963984540054
+UNDEFINED_BSS = "undefined (no outcome variance)"
+UNDEFINED_WILSON = "undefined (n = 0)"
 BIN_EDGES = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
 
 
@@ -75,6 +82,73 @@ def pass_at_k(p1: float, k: int) -> float:
 def pass_pow_k(p1: float, k: int) -> float:
     """Pass^k stability: probability all k attempts succeed."""
     return p1 ** k
+
+
+def kahan_sum(values: Iterable[float]) -> float:
+    """Compensated summation: carries the low-order bits lost by each float add."""
+    total = 0.0
+    comp = 0.0
+    for v in values:
+        y = float(v) - comp
+        t = total + y
+        comp = (t - total) - y
+        total = t
+    return total
+
+
+def brier_score_kahan(probs: Sequence[float], outcomes: Sequence[int]) -> float:
+    """BS = mean((p_i - y_i)^2), Kahan-summed."""
+    _check(probs, outcomes)
+    return kahan_sum((float(p) - float(y)) ** 2 for p, y in zip(probs, outcomes)) / len(probs)
+
+
+def brier_reference_kahan(outcomes: Sequence[int]) -> float:
+    """Climatology BS_ref = mean((y_bar - y_i)^2), Kahan-summed."""
+    if not outcomes:
+        raise ValueError("outcomes must be non-empty")
+    n = len(outcomes)
+    y_bar = kahan_sum(float(y) for y in outcomes) / n
+    return kahan_sum((y_bar - float(y)) ** 2 for y in outcomes) / n
+
+
+def brier_skill(probs: Sequence[float], outcomes: Sequence[int]) -> dict[str, Any]:
+    """Kahan-summed BS, BS_ref and BSS. BSS is None when BS_ref == 0 (every outcome
+    identical), because the skill ratio has no denominator; ``bss_display`` then reads
+    "undefined (no outcome variance)" instead of inventing a number."""
+    bs = brier_score_kahan(probs, outcomes)
+    ref = brier_reference_kahan(outcomes)
+    bss = None if ref == 0.0 else 1.0 - bs / ref
+    return {"brier_score": bs, "brier_reference": ref, "bss": bss, "bss_display": format_bss(bss)}
+
+
+def format_bss(bss: float | None, places: int = 4) -> str:
+    return UNDEFINED_BSS if bss is None else f"{bss:.{places}f}"
+
+
+def expand_cohort(bins: Sequence[Mapping[str, Any]]) -> tuple[list[float], list[int]]:
+    """Expand a binned cohort (mean_predicted, count, positives) into per-run vectors."""
+    probs: list[float] = []
+    outcomes: list[int] = []
+    for b in bins:
+        count, positives = int(b["count"]), int(b["positives"])
+        if not 0 <= positives <= count:
+            raise ValueError("bin positives must lie in [0, count]")
+        probs.extend([float(b["mean_predicted"])] * count)
+        outcomes.extend([1] * positives + [0] * (count - positives))
+    return probs, outcomes
+
+
+def cohort_brier(bins: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    probs, outcomes = expand_cohort(bins)
+    return {"runs": len(probs), "positives": sum(outcomes), **brier_skill(probs, outcomes)}
+
+
+def wilson_display(k: int, n: int, places: int = 4) -> str:
+    """Wilson 95% CI as text; n == 0 has no interval, so it says so."""
+    if n == 0:
+        return UNDEFINED_WILSON
+    lo, hi = wilson_interval(k, n)
+    return f"[{lo:.{places}f}, {hi:.{places}f}]"
 
 
 def _check(probs: Sequence[float], outcomes: Sequence[int]) -> None:
