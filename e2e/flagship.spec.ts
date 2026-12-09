@@ -133,7 +133,7 @@ test.describe("GatewayPulse flagship", () => {
     // Filter: anomaly trace with premature EOF marker
     await page.getByTestId("trace-filter").click();
     await page.getByRole("option", { name: "SSE frames present" }).click();
-    await page.locator('[data-testid^="trace-item-"]', { hasText: "UPSTREAM_SSE_PREMATURE_EOF" }).first().click();
+    await page.locator('[data-testid^="trace-item-"]', { hasText: /SSE_PREMATURE_EOF/ }).first().click();
     expect(await page.getByTestId("sse-frame").count()).toBeGreaterThan(3);
     await expect(page.locator('[data-testid="sse-frame"][data-anomaly="premature_eof"]')).toBeVisible();
 
