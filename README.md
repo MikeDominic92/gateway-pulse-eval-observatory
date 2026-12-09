@@ -5,9 +5,9 @@ Tells you which layer broke an LLM stream (client, gateway or upstream provider)
 [![CI](https://img.shields.io/github/actions/workflow/status/MikeDominic92/gateway-pulse-eval-observatory/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/MikeDominic92/gateway-pulse-eval-observatory/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-047857?style=flat-square)](./LICENSE)
 [![Golden evals 50/50](https://img.shields.io/badge/golden%20evals-50%2F50-047857?style=flat-square)](./golden/results.json)
-[![Live demo](https://img.shields.io/badge/live%20demo-URL%20in%20About-0F172A?style=flat-square)](https://github.com/MikeDominic92/gateway-pulse-eval-observatory)
+[![Live demo](https://img.shields.io/badge/live%20demo-gatewaypulse-047857?style=flat-square)](https://gatewaypulse-eval-observatory.netlify.app/)
 
-[Live Browser Demo](https://github.com/MikeDominic92/gateway-pulse-eval-observatory) · [30-Second Test](#30-second-browser-test) · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](./docs/ARCHITECTURE.md) · [Engineering Decisions](#engineering-decisions--tradeoffs)
+[Live Browser Demo](https://gatewaypulse-eval-observatory.netlify.app/) · [30-Second Test](#30-second-browser-test) · [3-Minute Local Verify](#3-minute-local-verification) · [Architecture](./docs/ARCHITECTURE.md) · [Engineering Decisions](#engineering-decisions--tradeoffs)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./docs/arch-dark.png">
