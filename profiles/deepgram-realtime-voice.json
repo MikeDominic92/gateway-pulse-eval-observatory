@@ -2,7 +2,7 @@
   "id": "deepgram-realtime-voice",
   "code": "dg",
   "name": "Deepgram Real-Time Voice API",
-  "short_label": "Real-Time Voice",
+  "short_label": "Deepgram Voice",
   "domain_archetype": "Real-Time Voice AI API",
   "target_company": "Deepgram CSE (#7)",
   "summary": "Edge TTFT spike analysis, streaming keepalive drop diagnosis, and audio payload HTTP 400 isolation.",
@@ -167,7 +167,7 @@
   "outages": [
     {
       "id": "inc-dg-1",
-      "title": "Provider Beta Edge TTFT Spike — Alpha Edge Pinning Workaround",
+      "title": "Provider Beta Edge TTFT Spike \u2014 Alpha Edge Pinning Workaround",
       "severity": "sev2",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-alpha",
@@ -180,7 +180,7 @@
     },
     {
       "id": "inc-dg-2",
-      "title": "Streaming Keepalive Drop at Gateway Hop — Reconnect Guard",
+      "title": "Streaming Keepalive Drop at Gateway Hop \u2014 Reconnect Guard",
       "severity": "sev3",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-gamma",

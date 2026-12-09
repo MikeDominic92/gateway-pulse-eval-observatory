@@ -2,7 +2,7 @@
   "id": "talkdesk-agent-eval-gate",
   "code": "td",
   "name": "Talkdesk Agent Eval Release Gate",
-  "short_label": "Contact Center Eval Gate",
+  "short_label": "Talkdesk Eval Gate",
   "domain_archetype": "Applied AI Contact Center",
   "target_company": "Talkdesk (#16)",
   "summary": "Runaway retry cost guard, silent provider latency drift detection, and calibrated eval release blocking.",
@@ -166,7 +166,7 @@
   "outages": [
     {
       "id": "inc-td-1",
-      "title": "Runaway Retry Loop Tripling Token Spend — Gamma Reroute Workaround",
+      "title": "Runaway Retry Loop Tripling Token Spend \u2014 Gamma Reroute Workaround",
       "severity": "sev2",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-gamma",
@@ -179,7 +179,7 @@
     },
     {
       "id": "inc-td-2",
-      "title": "Silent Provider Beta Latency Drift — Alpha Shadow Failover",
+      "title": "Silent Provider Beta Latency Drift \u2014 Alpha Shadow Failover",
       "severity": "sev3",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-alpha",

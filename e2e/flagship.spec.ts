@@ -111,7 +111,7 @@ test.describe("GatewayPulse flagship", () => {
     await page.getByTestId("simulate-btn").click();
     const summary = page.getByTestId("sim-summary");
     await expect(summary).toBeVisible();
-    await expect(summary).toContainText(/tr-or-/);
+    await expect(summary).toContainText(/tr-(sim-)?or-/);
     await expect(summary).toContainText("429");
     await expect(page.getByTestId("circuit-provider-beta")).toContainText("open");
     await expect(page.getByTestId("kpi-failover")).toContainText("100%");
@@ -133,7 +133,7 @@ test.describe("GatewayPulse flagship", () => {
     // Filter: anomaly trace with premature EOF marker
     await page.getByTestId("trace-filter").click();
     await page.getByRole("option", { name: "SSE frames present" }).click();
-    await page.getByTestId("trace-item-tr-or-002").click();
+    await page.locator('[data-testid^="trace-item-"]', { hasText: "UPSTREAM_SSE_PREMATURE_EOF" }).first().click();
     await expect(page.locator('[data-testid="sse-frame"][data-anomaly="premature_eof"]')).toBeVisible();
 
     // 3. Calibration lab: BSS + Wilson CI SVG chart

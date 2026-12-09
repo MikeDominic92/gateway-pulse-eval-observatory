@@ -174,7 +174,7 @@
   "outages": [
     {
       "id": "inc-or-1",
-      "title": "Provider Beta HTTP 429 Burst — Immediate Alpha Failover Workaround",
+      "title": "Provider Beta HTTP 429 Burst \u2014 Immediate Alpha Failover Workaround",
       "severity": "sev2",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-alpha",
@@ -187,7 +187,7 @@
     },
     {
       "id": "inc-or-2",
-      "title": "Mid-Stream SSE EOF on Provider Beta — Resume on Alpha",
+      "title": "Mid-Stream SSE EOF on Provider Beta \u2014 Resume on Alpha",
       "severity": "sev3",
       "affected_provider": "provider-beta",
       "workaround_provider": "provider-alpha",
