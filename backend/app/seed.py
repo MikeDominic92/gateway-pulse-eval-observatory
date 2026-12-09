@@ -221,25 +221,26 @@ def _seed_profile(db: dbm.Database, profile: dict[str, Any], rng: random.Random)
 
 
 def seed_database(db_url: str | None = None, reset: bool = True) -> dict[str, int]:
-    """Deterministically (re)build every table from seed=20261207. Returns table counts."""
+    """Deterministically (re)build every table from seed=20261207 in one atomic transaction."""
     _, profiles = load_all()
     rng = random.Random(SEED)
-    with dbm.connect(db_url) as db:
-        if reset:
-            dbm.drop_all(db)
-        dbm.create_schema(db)
-        if not reset and int(db.scalar("SELECT COUNT(*) AS n FROM request_traces") or 0) > 0:
+    with dbm._init_lock:
+        with dbm.connect(db_url) as db:
+            dbm.create_schema(db)
+            if not reset and int(db.scalar("SELECT COUNT(*) AS n FROM request_traces") or 0) > 0:
+                return dbm.table_counts(db)
+            if reset:
+                dbm.clear_all(db)
+            for profile in profiles.values():
+                _seed_profile(db, profile, rng)
+            k = 0
+            for profile in profiles.values():
+                for out in profile["outages"]:
+                    receipt_ledger.append_receipt(
+                        db, outage_id=out["id"], approver_name=DRAFT_APPROVER, decision="draft_registered",
+                        notes=f"Draft brief {out['id']} registered locally; awaiting human approval. External send blocked.",
+                        created_at=ts(3600 + k * 60),
+                    )
+                    k += 1
+            db.commit()
             return dbm.table_counts(db)
-        for profile in profiles.values():
-            _seed_profile(db, profile, rng)
-        k = 0
-        for profile in profiles.values():
-            for out in profile["outages"]:
-                receipt_ledger.append_receipt(
-                    db, outage_id=out["id"], approver_name=DRAFT_APPROVER, decision="draft_registered",
-                    notes=f"Draft brief {out['id']} registered locally; awaiting human approval. External send blocked.",
-                    created_at=ts(3600 + k * 60),
-                )
-                k += 1
-        db.commit()
-        return dbm.table_counts(db)

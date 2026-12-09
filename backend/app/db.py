@@ -168,7 +168,7 @@ SCHEMA = [
     )""",
 ]
 
-_init_lock = threading.Lock()
+_init_lock = threading.RLock()
 
 
 def get_database_url(db_url: str | None = None) -> str:
@@ -209,6 +209,7 @@ class Database:
             self._conn = sqlite3.connect(_sqlite_path(self.url), timeout=30, check_same_thread=False)
             self._conn.row_factory = sqlite3.Row
             self._conn.execute("PRAGMA journal_mode=WAL")
+            self._conn.execute("PRAGMA busy_timeout=30000")
         else:  # pragma: no cover - exercised only with a live PostgreSQL 16
             import psycopg  # type: ignore
             from psycopg.rows import dict_row  # type: ignore
@@ -279,6 +280,12 @@ def drop_all(db: Database) -> None:
     for table in reversed(TABLES):
         db.execute(f"DROP TABLE IF EXISTS {table}")
     db.commit()
+
+
+def clear_all(db: Database) -> None:
+    """Delete all rows without committing so callers can re-seed in one atomic transaction."""
+    for table in reversed(TABLES):
+        db.execute(f"DELETE FROM {table}")
 
 
 def table_counts(db: Database) -> dict[str, int]:
